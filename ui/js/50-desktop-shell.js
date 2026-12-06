@@ -129,6 +129,17 @@ function buildToggle(){
   origGet('rhModeDesk').onclick=function(){lsSet('rh_ui_mode','desktop');location.reload();};
   origGet('rhModePhone').onclick=function(){lsSet('rh_ui_mode','mobile');location.reload();};
 }
+/* μέσα σε εργαλείο (σαρωτής/sync/pdf/modal) το toggle κρύβεται ΚΑΙ δεν πατιέται */
+var TOOL_ROOTS=['scRoot','syRoot','pdRoot','modalOverlay','focusOverlay'];
+setInterval(function(){
+  var inTool=false;
+  for(var i=0;i<TOOL_ROOTS.length;i++){
+    var n=origGet(TOOL_ROOTS[i]);if(!n)continue;
+    var cs=getComputedStyle(n);
+    if(cs.display!=='none'&&cs.visibility!=='hidden'){inTool=true;break;}
+  }
+  document.body.classList.toggle('rh-in-tool',inTool);
+},300);
 buildToggle();
 if(shellOn){
   buildShell();

@@ -96,6 +96,59 @@ ok('desktop shell drag swap + toggle', /rh_panel_order/.test(shell) && /rh_ui_mo
 const gm = readFileSync(path.join(jsDir, '47-grid-minimal.js'), 'utf8');
 ok('hold-drag + color sync module', /rhGripDown\(e,card\)/.test(gm) && /input\[type=color\]/.test(gm) && idxHtml.includes('js/47-grid-minimal.js'));
 ok('thin center panel handle', /rh-bar/.test(shell) && !/⠿/.test(shell));
+ok('view toggle icons right-aligned below +Νέα', /RH_VICON_GRID/.test(acts) && /justify-content:flex-end/.test(actCss));
+ok('grid mini buttons scoped to cards only', /\.act-grid3 \.card\.activity \.actions \.btn-primary/.test(actCss));
+
+// 7. SYNC CORE: migration / merge / envelope — real unit tests in a VM sandbox
+const syncSrc = readFileSync(path.join(jsDir, '48-sync-core.js'), 'utf8');
+const sandbox = { window: {}, btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
+  atob: (s) => Buffer.from(s, 'base64').toString('binary'), escape, unescape,
+  Date, JSON, Math, Object, Array, String, Number, Promise, Error, isFinite, console };
+vm.createContext(sandbox);
+vm.runInContext(syncSrc, sandbox);
+const S = sandbox.window.rhSync;
+ok('sync core exposed', !!S && typeof S.merge === 'function');
+const base = () => ({ fixedDefs: [{ id: 'a', name: 'x', updatedAt: 100 }], courses: [], monthlyDefs: [], reminders: [],
+  logs: [{ id: 'l1', start: 1, end: 2 }], deleted: {}, metaUpdatedAt: 0, settings: { theme: 'light' },
+  dailyPlans: {}, weeklyReviews: [], active: null });
+let A = base(), B = base();
+B.fixedDefs[0].updatedAt = 200; B.fixedDefs[0].name = 'y';
+let M = S.merge(A, B);
+ok('merge newest-wins', M.fixedDefs[0].name === 'y');
+A = base(); B = base(); B.deleted = { a: 300 };
+M = S.merge(A, B);
+ok('merge tombstone removes', M.fixedDefs.length === 0);
+A = base(); B = base(); B.fixedDefs = [{ id: 'a', name: 'z', updatedAt: 400 }]; B.deleted = { a: 300 };
+M = S.merge(A, B);
+ok('merge resurrection after tombstone', M.fixedDefs.length === 1 && M.fixedDefs[0].name === 'z');
+A = base(); B = base(); B.logs = [{ id: 'l1', start: 1, end: 2 }, { id: 'l2', start: 3, end: 4 }];
+M = S.merge(A, B);
+ok('merge logs union dedupe', M.logs.length === 2);
+M = S.merge(base(), base());
+ok('merge identical idempotent', JSON.stringify(M.fixedDefs) === JSON.stringify(base().fixedDefs));
+const env = S.makeEnvelope('192.168.1.5', 43210, 't'.repeat(43), Date.now() + 60000);
+ok('envelope roundtrip', S.parseEnvelope(env) && S.parseEnvelope(env).h === '192.168.1.5');
+ok('envelope rejects public ip', S.parseEnvelope(S.makeEnvelope('8.8.8.8', 43210, 't'.repeat(43), Date.now() + 60000)) === null);
+ok('envelope rejects expired', S.parseEnvelope(S.makeEnvelope('10.0.0.2', 43210, 't'.repeat(43), Date.now() - 1)) === null);
+ok('envelope rejects bad token', S.parseEnvelope(S.makeEnvelope('10.0.0.2', 43210, 'short', Date.now() + 60000)) === null);
+ok('envelope rejects garbage', S.parseEnvelope('RHYTHMOSLINK1.!!!!') === null && S.parseEnvelope('X'.repeat(3000)) === null);
+const mig = S.migrate({ fixedDefs: [{ id: 'q' }] });
+ok('migration stamps updatedAt + deleted', mig.fixedDefs[0].updatedAt === 0 && !!mig.deleted);
+
+// 8. S2: vendored libs + sync UI + PDF tools wiring
+for (const v of ['jsqr-1.4.0.js','qrcode-generator-1.4.4.js','pdf-lib-1.17.1.min.js']) {
+  ok('vendored ' + v, readFileSync(path.join(UI, 'vendor', v), 'utf8').length > 10000);
+}
+ok('vendor licenses recorded', /Apache-2.0/.test(readFileSync(path.join(UI,'vendor','LICENSES.md'),'utf8')));
+const sy = readFileSync(path.join(jsDir, '49-sync-ui.js'), 'utf8');
+const pd = readFileSync(path.join(jsDir, '51-pdf-tools.js'), 'utf8');
+ok('sync ui: both roles, jsQR attemptBoth, torch, photo fallback', /syHost/.test(sy) && /syScan/.test(sy) && /attemptBoth/.test(sy) && /torch/.test(sy) && /syFile/.test(sy));
+ok('sync ui: merge on both sides + escape cleanup', /rhSync\.merge/.test(sy) && /Escape/.test(sy) && /sync_host_take/.test(sy));
+ok('pdf tools: merge + split with caps', /PDFDocument\.create/.test(pd) && /copyPages/.test(pd) && /32\*1024\*1024/.test(pd) && /MAX_PAGES=2000/.test(pd));
+ok('s2 wired in index', idxHtml.includes('vendor/jsqr-1.4.0.js') && idxHtml.includes('js/49-sync-ui.js') && idxHtml.includes('js/51-pdf-tools.js'));
+ok('rust host receives peer state', /sync_host_take/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')));
+ok('toggle hidden inside tools', /rh-in-tool/.test(shell) && /TOOL_ROOTS/.test(shell));
+ok('crop and quad are separate modes', /scModeCrop/.test(scanner) && /scModeQuad/.test(scanner) && /cropMode==='quad'\?'':'none'/.test(scanner) && /cropMode==='crop'\?'':'none'/.test(scanner));
 
 
 // 7. fonts vendored

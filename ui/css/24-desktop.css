@@ -17,3 +17,4 @@ body.rh-desktop .app{max-width:none;width:100%}
 #rhModeToggle button.on{background:var(--primary);color:#fff}
 body.rh-phone .app{max-width:430px;margin:0 auto;min-height:100vh;border-left:1px solid var(--line);border-right:1px solid var(--line);box-shadow:0 0 40px rgba(0,0,0,.12)}
 @media(max-width:900px){#rhShell{grid-template-columns:1fr 1fr;grid-template-rows:auto;grid-template-areas:"lt rt" "lb rb" "c c";overflow:auto}}
+body.rh-in-tool #rhModeToggle{display:none;pointer-events:none}

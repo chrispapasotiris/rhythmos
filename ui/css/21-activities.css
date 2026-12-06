@@ -29,26 +29,32 @@
 .activity .metric>small{margin:0;font-size:.6rem}
 .activity .metric .progress{height:4px}
 /* View bar: Λίστα / Πλέγμα 3×3 */
-.rh-viewbar{display:flex;gap:6px;margin-top:8px}
-.rh-viewbar button{flex:1;padding:7px 8px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font:700 .72rem system-ui,sans-serif;cursor:pointer}
+.rh-viewbar{display:flex;gap:6px;margin:0 0 10px;justify-content:flex-end}
+.rh-viewbar button{width:34px;height:30px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--muted);display:grid;place-items:center;padding:0;cursor:pointer}
+.rh-viewbar button svg{width:15px;height:15px;display:block}
 .rh-viewbar button.on{background:var(--primary);border-color:transparent;color:#fff}
-/* Πλέγμα 3×3 v2: μινιμαλιστικές κάρτες 1:1.25 για έμπειρους χρήστες */
+/* Πλέγμα 3×3 v3: κάρτες 1:1.25, ΜΟΝΟ μέσα στις κάρτες τα mini κουμπιά */
 .act-grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:start}
-.act-grid3>#rhActTools,.act-grid3>.actions,.act-grid3>.section-title,.act-grid3>.rh-study-head,.act-grid3>.rh-mk-bar,.act-grid3>#rh-monthly-card,.act-grid3>.rh-empty{grid-column:1/-1}
+.act-grid3>#rhActTools,.act-grid3>.actions,.act-grid3>.section-title,.act-grid3>.rh-study-head,.act-grid3>.rh-mk-bar,.act-grid3>#rh-monthly-card,.act-grid3>.rh-empty,.act-grid3>.rh-viewbar{grid-column:1/-1}
 .act-grid3 .card.activity{position:relative;display:flex;flex-direction:column;aspect-ratio:1/1.25;padding:14px 10px 10px;margin:0;overflow:hidden}
-.act-grid3 .metrics,.act-grid3 .note,.act-grid3 .pill,.act-grid3 .rh-inf-btn,.act-grid3 .activity-title p{display:none}
-.act-grid3 .activity-head{gap:8px}
+.act-grid3 .note,.act-grid3 .pill,.act-grid3 .rh-inf-btn,.act-grid3 .activity-title p{display:none}
+.act-grid3 .activity-head{gap:8px;padding-right:50px}
 .act-grid3 .activity-head .icon{width:26px;height:26px;font-size:.72rem;flex:0 0 auto}
 .act-grid3 .activity-title h3{font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .act-grid3 .rh-grip{position:absolute;top:5px;left:50%;transform:translateX(-50%);width:44px;height:4px;padding:0;border:0;border-radius:99px;background:var(--muted);opacity:.45;font-size:0;cursor:grab}
-.act-grid3 .actions{margin-top:auto;justify-content:center;align-items:center;gap:6px}
-.act-grid3 .actions .btn{flex:0 0 auto}
-.act-grid3 .actions .btn-primary,.act-grid3 .actions .btn-stop,.act-grid3 .actions .btn-warn{font-size:0;width:46px;height:46px;border-radius:50%;padding:0}
-.act-grid3 .actions .btn-primary::after,.act-grid3 .actions .btn-warn::after{content:'▶';font-size:1.05rem}
-.act-grid3 .actions .btn-stop::after{content:'■';font-size:.95rem}
-.act-grid3 .actions .btn[disabled]{font-size:0;width:46px;height:46px;border-radius:50%;padding:0}
-.act-grid3 .actions .btn[disabled]::after{content:'—';font-size:1rem}
-.act-grid3 .actions .btn-ghost,.act-grid3 .actions .btn-ghost-danger{position:absolute;top:6px;width:24px;height:24px;padding:0;font-size:.7rem;border-radius:8px}
-.act-grid3 .actions .btn-ghost-danger{right:6px}
-.act-grid3 .actions .btn-ghost{right:34px}
+.act-grid3 .metrics{display:flex;justify-content:center;margin:auto 0}
+.act-grid3 .metric{background:none;border:0;padding:0;gap:0}
+.act-grid3 .metric:nth-child(n+2){display:none}
+.act-grid3 .metric>span,.act-grid3 .metric>small,.act-grid3 .metric .progress{display:none}
+.act-grid3 .metric>strong{font-size:.78rem;color:var(--muted);font-weight:600}
+.act-grid3 .card.activity .actions{margin-top:auto;justify-content:center;align-items:center;gap:6px}
+.act-grid3 .card.activity .actions .btn{flex:0 0 auto}
+.act-grid3 .card.activity .actions .btn-primary,.act-grid3 .card.activity .actions .btn-stop,.act-grid3 .card.activity .actions .btn-warn{font-size:0;width:100%;height:30px;border-radius:10px;padding:0}
+.act-grid3 .card.activity .actions .btn-primary::after,.act-grid3 .card.activity .actions .btn-warn::after{content:'▶';font-size:.85rem}
+.act-grid3 .card.activity .actions .btn-stop::after{content:'■';font-size:.8rem}
+.act-grid3 .card.activity .actions .btn[disabled]{font-size:0;width:100%;height:30px;border-radius:10px;padding:0}
+.act-grid3 .card.activity .actions .btn[disabled]::after{content:'—';font-size:.9rem}
+.act-grid3 .card.activity .actions .btn-ghost,.act-grid3 .card.activity .actions .btn-ghost-danger{position:absolute;top:8px;width:22px;height:22px;padding:0;font-size:.66rem;border-radius:7px}
+.act-grid3 .card.activity .actions .btn-ghost-danger{right:8px}
+.act-grid3 .card.activity .actions .btn-ghost{right:34px}
 @media(max-width:700px){.act-grid3{grid-template-columns:repeat(2,minmax(0,1fr))}}

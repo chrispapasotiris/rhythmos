@@ -26,10 +26,7 @@ pub struct BackupInfo {
 
 impl Store {
     pub fn new(dir: PathBuf) -> Self {
-        Self {
-            dir,
-            lock: Mutex::new(()),
-        }
+        Self { dir, lock: Mutex::new(()) }
     }
     fn state_path(&self) -> PathBuf {
         self.dir.join("state.json")
@@ -81,8 +78,7 @@ pub fn save_state(store: tauri::State<'_, Store>, json: String) -> Result<(), St
 
     let tmp = store.dir.join("state.json.tmp");
     let mut f = fs::File::create(&tmp).map_err(|e| format!("create tmp: {e}"))?;
-    f.write_all(json.as_bytes())
-        .map_err(|e| format!("write tmp: {e}"))?;
+    f.write_all(json.as_bytes()).map_err(|e| format!("write tmp: {e}"))?;
     f.sync_all().map_err(|e| format!("fsync tmp: {e}"))?;
     fs::rename(&tmp, &target).map_err(|e| format!("atomic rename: {e}"))?;
     Ok(())
@@ -136,12 +132,7 @@ mod tests {
         let store = Store::new(dir.clone());
         let good = r#"{"logs":[],"fixedDefs":[],"monthlyDefs":[],"courses":[],"reminders":[]}"#;
         for i in 0..8 {
-            let json = good.replace(
-                "[]",
-                &format!(
-                    "[{{\"type\":\"fixed\",\"id\":\"x\",\"start\":{i},\"end\":{i},\"dur\":0}}]"
-                ),
-            );
+            let json = good.replace("[]", &format!("[{{\"type\":\"fixed\",\"id\":\"x\",\"start\":{i},\"end\":{i},\"dur\":0}}]"));
             // validate_json requires arrays present; logs entry valid
             crate::import_guard::validate_json(&json).unwrap();
             let _g = store.lock.lock().unwrap();

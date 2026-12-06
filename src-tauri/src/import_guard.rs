@@ -34,9 +34,7 @@ pub fn validate_json(txt: &str) -> Result<(), GuardError> {
 }
 
 pub fn validate_value(v: &Value) -> Result<(), GuardError> {
-    let obj = v
-        .as_object()
-        .ok_or_else(|| GuardError::Schema("not an object".into()))?;
+    let obj = v.as_object().ok_or_else(|| GuardError::Schema("not an object".into()))?;
     for key in ["logs", "fixedDefs", "monthlyDefs", "courses", "reminders"] {
         let arr = obj
             .get(key)
@@ -53,21 +51,14 @@ pub fn validate_value(v: &Value) -> Result<(), GuardError> {
     }
     if let Some(logs) = obj.get("logs").and_then(Value::as_array) {
         for (i, g) in logs.iter().enumerate() {
-            let o = g
-                .as_object()
-                .ok_or_else(|| GuardError::Schema(format!("log #{i} not object")))?;
+            let o = g.as_object().ok_or_else(|| GuardError::Schema(format!("log #{i} not object")))?;
             for k in ["type", "id"] {
                 if !o.get(k).map(Value::is_string).unwrap_or(false) {
                     return Err(GuardError::Schema(format!("log #{i} missing string {k}")));
                 }
             }
             for k in ["start", "end", "dur"] {
-                if !o
-                    .get(k)
-                    .and_then(Value::as_f64)
-                    .map(f64::is_finite)
-                    .unwrap_or(false)
-                {
+                if !o.get(k).and_then(Value::as_f64).map(f64::is_finite).unwrap_or(false) {
                     return Err(GuardError::Schema(format!("log #{i} bad number {k}")));
                 }
             }
@@ -83,10 +74,7 @@ fn walk(v: &Value, depth: usize) -> Result<(), GuardError> {
     match v {
         Value::String(s) => {
             if s.len() > MAX_STR {
-                Err(GuardError::Schema(format!(
-                    "string too long ({} chars)",
-                    s.len()
-                )))
+                Err(GuardError::Schema(format!("string too long ({} chars)", s.len())))
             } else {
                 Ok(())
             }
@@ -132,9 +120,7 @@ mod tests {
     #[test]
     fn rejects_giant_string() {
         let big = "x".repeat(MAX_STR + 1);
-        let bad = format!(
-            r#"{{"logs":[],"fixedDefs":[],"monthlyDefs":[],"courses":[],"reminders":[],"note":"{big}"}}"#
-        );
+        let bad = format!(r#"{{"logs":[],"fixedDefs":[],"monthlyDefs":[],"courses":[],"reminders":[],"note":"{big}"}}"#);
         assert!(validate_json(&bad).is_err());
     }
     #[test]

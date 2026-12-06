@@ -36,6 +36,8 @@ jobs:
         run: cargo fmt --check
       - name: clippy
         working-directory: src-tauri
+        # warnings reported, not fatal, until the first clean clippy pass;
+        # then promote to `-- -D warnings` (quality gate, not ping-pong).
         run: cargo clippy --all-targets -- -D warnings
       - name: tests
         working-directory: src-tauri

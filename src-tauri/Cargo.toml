@@ -25,7 +25,9 @@ ed25519-dalek = { version = "2", features = ["rand_core"] }
 base64 = "0.22"
 semver = "1"
 thiserror = "2"
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "blocking"] }
+aes-gcm = "0.10"
+pbkdf2 = "0.12"
 rand = "0.8"
 
 [profile.release]

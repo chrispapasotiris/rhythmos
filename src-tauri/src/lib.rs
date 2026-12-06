@@ -15,6 +15,7 @@
 
 mod import_guard;
 mod storage;
+mod sync;
 mod tools;
 mod updater;
 
@@ -38,6 +39,10 @@ pub fn run() {
             storage::save_state,
             storage::list_backups,
             import_guard::validate_backup,
+            sync::sync_host_start,
+            sync::sync_host_stop,
+            sync::sync_host_take,
+            sync::sync_client_push,
             updater::check_update,
             updater::install_update,
             tools::list_tools,

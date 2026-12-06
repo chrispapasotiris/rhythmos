@@ -15,6 +15,8 @@ var RH_GRIP=(typeof rhGripDown==='function')
 function rhOrdCmp(a,b){return (a.rhOrder||0)-(b.rhOrder||0);}
 var rhActQ='',rhActCat='';
 function rhActSetCat(c){rhActCat=c;rhActFilter();}
+var RH_VICON_LIST='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>';
+var RH_VICON_GRID='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="10" y="3" width="5" height="5" rx="1"/><rect x="17" y="3" width="4" height="5" rx="1"/><rect x="3" y="10" width="5" height="5" rx="1"/><rect x="10" y="10" width="5" height="5" rx="1"/><rect x="17" y="10" width="4" height="5" rx="1"/><rect x="3" y="17" width="5" height="4" rx="1"/><rect x="10" y="17" width="5" height="4" rx="1"/><rect x="17" y="17" width="4" height="4" rx="1"/></svg>';
 function rhActToolsHTML(){
   var chips='<button type="button" class="rh-chip" data-rh-cat="" onclick="rhActSetCat(\'\')">Όλα</button>';
   ACT_CATS.forEach(function(k){
@@ -31,10 +33,6 @@ function rhActToolsHTML(){
     +'<button type="button" onclick="rhSortBy(\'today\')">Σήμερα</button>'
     +'<button type="button" onclick="rhSortBy(\'week\')">Εβδομάδα</button>'
     +'<button type="button" onclick="rhSortBy(\'left\')">Υπόλοιπο</button>'
-    +'</div>'
-    +'<div class="rh-viewbar" role="group" aria-label="Διάταξη καρτών">'
-    +'<button type="button" id="rhViewList" onclick="rhActSetView(\'list\')">Λίστα</button>'
-    +'<button type="button" id="rhViewGrid" onclick="rhActSetView(\'grid3\')">Πλέγμα 3×3</button>'
     +'</div></div>';
 }
 function rhActFilter(){
@@ -357,6 +355,10 @@ var html=rhActToolsHTML()
 +'<div class="actions" style="margin:0 0 12px">'
 +'<button class="btn btn-primary" onclick="openFixedEditor(null)">+ Νέα δραστηριότητα</button>'
 +'<button class="btn btn-ghost" onclick="rhStudyEditor(null)">+ Νέο μάθημα</button>'
++'</div>'
++'<div class="rh-viewbar" role="group" aria-label="Διάταξη καρτών">'
++'<button type="button" id="rhViewList" onclick="rhActSetView(\'list\')" aria-label="Λίστα" title="Λίστα">'+RH_VICON_LIST+'</button>'
++'<button type="button" id="rhViewGrid" onclick="rhActSetView(\'grid3\')" aria-label="Πλέγμα 3×3" title="Πλέγμα 3×3">'+RH_VICON_GRID+'</button>'
 +'</div>';
 var core=state.courses.filter(function(c){return c.type!=='makeup';});
 var mk=state.courses.filter(function(c){return c.type==='makeup';});

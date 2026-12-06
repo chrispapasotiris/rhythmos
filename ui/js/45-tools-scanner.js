@@ -8,7 +8,7 @@ var ratioId='full';
 var pgLayout='l2';
 try{var _pl=localStorage.getItem('rhythmos_scan_layout');if(_pl==='ll'||_pl==='l2'||_pl==='l3')pgLayout=_pl;}catch(e){}
 var S={pages:[],mode:'cam',idx:-1,stream:null,track:null,torch:false};
-var quad=FULLQ.map(function(p){return{x:p.x,y:p.y};}),camErr='',thumbUrls=[],lastPreview=null,clearArm=0,pgDrag=null;
+var quad=FULLQ.map(function(p){return{x:p.x,y:p.y};}),camErr='',thumbUrls=[],lastPreview=null,clearArm=0,pgDrag=null,cropMode='quad';
 function $(i){return document.getElementById(i);}
 function clamp(v,a,b){return v<a?a:v>b?b:v;}
 function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
@@ -480,7 +480,7 @@ g.children[2+t].setAttribute('x1',c.x*100);g.children[2+t].setAttribute('y1',c.y
 g.children[2+t].setAttribute('x2',d.x*100);g.children[2+t].setAttribute('y2',d.y*100);
 }
 ['tl','tr','br','bl'].forEach(function(k,i){
-var h=$('scQh'+k);h.style.left=(quad[i].x*100)+'%';h.style.top=(quad[i].y*100)+'%';});
+var h=$('scQh'+k);h.style.left=(quad[i].x*100)+'%';h.style.top=(quad[i].y*100)+'%';h.style.display=cropMode==='quad'?'':'none';});
 }
 /* CROP v2: 8 λαβές ΠΑΝΤΑ ορατές — οι γωνίες ελεύθερες, οι πλευρές άκαμπτες
    (σύρονται και διαγώνια, η πλευρά μένει ευθεία). Καμία εναλλαγή/toggle. */
@@ -488,7 +488,7 @@ function layoutEdges(){
 [['L',0,3],['R',1,2],['T',0,1],['B',3,2]].forEach(function(d){
 var el=$('scQe'+d[0]);if(!el)return;
 var a=quad[d[1]],b=quad[d[2]];
-el.style.left=((a.x+b.x)/2*100)+'%';el.style.top=((a.y+b.y)/2*100)+'%';});
+el.style.left=((a.x+b.x)/2*100)+'%';el.style.top=((a.y+b.y)/2*100)+'%';el.style.display=cropMode==='crop'?'':'none';});
 }
 function dragEdge(which,e){
 e.preventDefault();e.stopPropagation();
@@ -598,6 +598,7 @@ r.innerHTML=
 +'<button class="sc-ico" id="scTorch" style="display:none" aria-label="Φακός">'+I.torch+'</button>'
 +'<button class="sc-btn" id="scToList">Σελίδες</button></div>'
 +'<div class="sc-bar col" id="scBarEdit">'
++'<div class="sc-modes"><button type="button" id="scModeCrop">Αποκοπή</button><button type="button" id="scModeQuad">Πλαίσιο</button></div>'
 +'<div class="sc-chips" id="scChips">'
 +'<button data-f="orig">Αρχικό</button><button data-f="boost">Ενίσχυση</button>'
 +'<span class="sc-flex"></span>'
@@ -675,6 +676,10 @@ el.title='Σύρε την πλευρά: μένει ευθεία, κινείτα�
 $('scWrap').appendChild(el);
 el.addEventListener('pointerdown',function(e){dragEdge(w,e);});});
 layoutQuad();
+function scSetMode(m){cropMode=m;var a=$('scModeCrop'),b=$('scModeQuad');if(a)a.classList.toggle('on',m==='crop');if(b)b.classList.toggle('on',m==='quad');layoutQuad();}
+$('scModeCrop').onclick=function(){scSetMode('crop');};
+$('scModeQuad').onclick=function(){scSetMode('quad');};
+scSetMode('quad');
 r.addEventListener('pointerdown',function(e){
 var b=e.target.closest('button');if(!b)return;
 b.classList.remove('sc-press');void b.offsetWidth;b.classList.add('sc-press');
@@ -728,6 +733,7 @@ tdWrap=document.createElement('div');tdWrap.id='tdWrap';
 var slots='';
 for(var i=0;i<10;i++){
 if(i===0)slots+='<button type="button" class="td-slot" id="tdScan" aria-label="Σάρωση PDF">'+I.scan+'<span class="td-lbl">Σάρωση</span></button>';
+else if(i===1)slots+='<button type="button" class="td-slot" id="tdPdf" aria-label="Συνένωση ή διαχωρισμός PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15h6M9 11h2"/></svg><span class="td-lbl">PDF</span></button>';
 else slots+='<div class="td-slot td-soon" aria-disabled="true">coming soon</div>';
 }
 tdWrap.innerHTML='<div id="tdPanel"><div class="td-cap">Εργαλεία</div><div id="tdGrid">'+slots+'</div></div>'
@@ -736,6 +742,7 @@ tdWrap.innerHTML='<div id="tdPanel"><div class="td-cap">Εργαλεία</div><d
 document.body.appendChild(tdWrap);
 $('tdHandle').onclick=tdToggle;
 $('tdScan').onclick=scanOpen;
+if($('tdPdf'))$('tdPdf').onclick=function(){if(window.openPdfTools)window.openPdfTools();};
 tdHide();
 document.addEventListener('click',function(e){
 if(tdWrap.classList.contains('open')&&!tdWrap.contains(e.target))tdClose();});
