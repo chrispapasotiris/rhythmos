@@ -22,6 +22,9 @@
 .sy-go:active{transform:scale(.97)}
 .sy-code{margin:10px 0 6px;padding:10px;border-radius:12px;background:var(--soft);background:color-mix(in srgb,var(--primary) 22%,transparent);color:var(--text);font:700 .95rem ui-monospace,SFMono-Regular,Menlo,monospace;text-align:center;letter-spacing:.08em}
 .sy-exp{text-align:center}
+.sy-codeentry{margin:10px 0 4px}
+.sy-codein{width:100%;padding:10px;border-radius:12px;border:1px solid var(--input-border);background:var(--input-bg);color:var(--text);font:700 1rem ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.14em;text-transform:uppercase;text-align:center}
+.sy-codein:focus{outline:2px solid var(--primary);outline-offset:1px}
 .sy-old{margin:12px 0 4px;font-size:.75rem;color:var(--muted)}
 .sy-old summary{cursor:pointer;padding:4px 0}
 .sy-old[open] summary{margin-bottom:6px}

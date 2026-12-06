@@ -64,6 +64,7 @@ function check(){
     el('upLast').textContent=new Date().toLocaleString('el-GR');
     if(!info.available){b.innerHTML='<p class="sy-note">Είσαι ενημερωμένος (τρέχουσα '+info.version+').</p>';return;}
     b.innerHTML='<p class="sy-note"><strong>Νέα έκδοση '+info.version+'</strong><br>'+String(info.notes||'').replace(/[<>&]/g,'')+'</p>'
+      +(info.size?'<p class="sy-note">Μέγεθος: '+fmtB(info.size)+'</p>':'')
       +'<div class="sy-actions"><button type="button" class="btn btn-primary" id="upGo">Λήψη &amp; εγκατάσταση</button></div>';
     el('upGo').onclick=install;
   }).catch(function(e){

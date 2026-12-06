@@ -48,6 +48,7 @@ pub fn run() {
             updater::rollback_info,
             updater::rollback_update,
             sync::sync_client_push,
+            sync::sync_resolve_code,
             updater::check_update,
             updater::install_update,
             tools::list_tools,

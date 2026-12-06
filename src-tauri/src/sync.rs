@@ -23,6 +23,16 @@ const MAX_BODY: usize = 8 * 1024 * 1024; // encrypted request body cap
 const MAX_PLAIN: usize = 32 * 1024 * 1024; // decrypted payload cap
 const MAX_HEADERS: usize = 8 * 1024;
 const TTL_SECS: u64 = 600;
+const DISCOVERY_PORT: u16 = 43211;
+
+/// Temporary 8-char code shown next to the QR (same derivation in the UI).
+pub fn code_of(token: &str) -> String {
+    let s: String = token
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect();
+    s.to_uppercase().chars().take(8).collect()
+}
 const PBKDF2_ROUNDS: u32 = 150_000;
 
 struct Host {
@@ -345,6 +355,47 @@ pub fn sync_host_start(state_json: String) -> Result<HostInfo, String> {
             }
         }
     });
+    // LAN discovery (UDP, local-only): replies to the temporary 8-char code so
+    // the other device can connect without scanning the QR. QR path unaffected
+    // if the port is unavailable.
+    let udp_env = envelope.clone();
+    let udp_token = token.clone();
+    std::thread::spawn(move || {
+        let sock = match std::net::UdpSocket::bind(("0.0.0.0", DISCOVERY_PORT)) {
+            Ok(s) => s,
+            Err(_) => return,
+        };
+        let _ = sock.set_read_timeout(Some(Duration::from_millis(400)));
+        let mut buf = [0u8; 512];
+        loop {
+            {
+                let g = HOST.lock().unwrap();
+                match g.as_ref() {
+                    Some(h) if h.token == udp_token && !h.used && h.expires > Instant::now() => {}
+                    _ => break,
+                }
+            }
+            let (n, peer) = match sock.recv_from(&mut buf) {
+                Ok(x) => x,
+                Err(_) => continue,
+            };
+            if !is_rfc1918(&peer.ip().to_string()) {
+                continue;
+            }
+            let msg = match std::str::from_utf8(&buf[..n]) {
+                Ok(s) => s,
+                Err(_) => continue,
+            };
+            let v: serde_json::Value = match serde_json::from_str(msg) {
+                Ok(v) => v,
+                Err(_) => continue,
+            };
+            if v.get("c").and_then(|x| x.as_str()) != Some(code_of(&udp_token).as_str()) {
+                continue;
+            }
+            let _ = sock.send_to(udp_env.as_bytes(), peer);
+        }
+    });
     Ok(HostInfo {
         url: format!("http://{ip}:{port}/sync/{token}"),
         token,
@@ -454,4 +505,59 @@ pub fn sync_client_push(envelope: String, state_json: String) -> Result<String, 
     let ct = b64d(v.get("ct").and_then(|x| x.as_str()).unwrap_or(""))?;
     let plain = open(&key, &nonce, &ct)?;
     String::from_utf8(plain).map_err(|_| "Μη έγκυρη απόκριση peer.".to_string())
+}
+
+/// Resolve a typed temporary code to a pairing envelope via LAN UDP broadcast.
+/// LAN-only: replies from non-RFC1918 peers are ignored, and the envelope's
+/// host IP must equal the UDP source IP (binds reply to sender).
+#[tauri::command]
+pub fn sync_resolve_code(code: String) -> Result<String, String> {
+    let norm: String = code
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect::<String>()
+        .to_uppercase();
+    if norm.len() != 8 {
+        return Err("Ο κωδικός πρέπει να είναι 8 χαρακτήρες (π.χ. CXX2-BD9N).".into());
+    }
+    let sock = std::net::UdpSocket::bind(("0.0.0.0", 0)).map_err(|e| format!("udp: {e}"))?;
+    sock.set_broadcast(true)
+        .map_err(|e| format!("broadcast: {e}"))?;
+    let _ = sock.set_read_timeout(Some(Duration::from_millis(2500)));
+    let req = serde_json::json!({ "c": norm }).to_string();
+    sock.send_to(req.as_bytes(), ("255.255.255.255", DISCOVERY_PORT))
+        .map_err(|e| format!("send: {e}"))?;
+    let deadline = Instant::now() + Duration::from_millis(2600);
+    let mut buf = [0u8; 4096];
+    while Instant::now() < deadline {
+        let (n, peer) = match sock.recv_from(&mut buf) {
+            Ok(x) => x,
+            Err(_) => break,
+        };
+        if !is_rfc1918(&peer.ip().to_string()) {
+            continue;
+        }
+        let txt = match std::str::from_utf8(&buf[..n]) {
+            Ok(s) => s.to_string(),
+            Err(_) => continue,
+        };
+        if !txt.starts_with(PREFIX) {
+            continue;
+        }
+        let raw = URL_SAFE_NO_PAD
+            .decode(&txt[PREFIX.len()..])
+            .map_err(|_| "μη έγκυρο envelope".to_string())?;
+        let v: serde_json::Value =
+            serde_json::from_slice(&raw).map_err(|_| "μη έγκυρο envelope".to_string())?;
+        let h = v.get("h").and_then(|x| x.as_str()).unwrap_or("");
+        let hip = h.rsplit_once(':').map(|(a, _)| a).unwrap_or(h);
+        if hip != peer.ip().to_string() {
+            continue;
+        }
+        return Ok(txt);
+    }
+    Err(
+        "Δεν βρέθηκε συσκευή με αυτόν τον κωδικό στο LAN. Έλεγξε ίδιο Wi‑Fi ή σκάναρε το QR."
+            .into(),
+    )
 }

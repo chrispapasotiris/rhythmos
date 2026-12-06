@@ -103,9 +103,21 @@ pub fn rollback_update(app: tauri::AppHandle) -> Result<InstallResult, String> {
         .map_err(|e| e.to_string())?
         .flatten()
         .map(|e| e.file_name().to_string_lossy().to_string())
-        .find(|n| n != "VERSION")
+        .find(|n| n != "VERSION" && !n.starts_with("state-backup"))
         .ok_or_else(|| "Δεν υπάρχει αποθηκευμένο προηγούμενο installer.".to_string())?;
-    handoff(&prev.join(fname)).map_err(String::from)
+    let res = handoff(&prev.join(fname)).map_err(String::from)?;
+    let bk = prev.join("state-backup.json");
+    if bk.exists() {
+        if let Ok(bytes) = std::fs::read(&bk) {
+            let want =
+                std::fs::read_to_string(prev.join("state-backup.sha256")).unwrap_or_default();
+            if hex::encode(Sha256::digest(&bytes)) == want.trim() {
+                let store = app.state::<crate::storage::Store>();
+                let _ = std::fs::write(store.state_path(), &bytes);
+            }
+        }
+    }
+    Ok(res)
 }
 
 async fn cross_check_digest(
@@ -218,6 +230,7 @@ pub struct UpdateInfo {
     pub available: bool,
     pub version: String,
     pub notes: String,
+    pub size: Option<u64>,
 }
 
 #[derive(Serialize)]
@@ -360,15 +373,29 @@ pub async fn check_update(app: tauri::AppHandle) -> Result<UpdateInfo, String> {
                 available: false,
                 version: m.version,
                 notes: m.notes,
+                size: None,
             });
         }
         Err(e) => return Err(e.into()),
     };
+    let size = head_size(&m.url).await.ok().flatten();
     Ok(UpdateInfo {
         available: true,
         version: newer.to_string(),
         notes: m.notes,
+        size,
     })
+}
+
+async fn head_size(url: &str) -> Result<Option<u64>, UpdateError> {
+    host_allowed(url)?;
+    let cli = client()?;
+    let r = cli
+        .head(url)
+        .send()
+        .await
+        .map_err(|e| UpdateError::Other(e.to_string()))?;
+    Ok(r.content_length())
 }
 
 #[tauri::command]
@@ -485,6 +512,16 @@ async fn install_update_inner(app: &tauri::AppHandle) -> Result<InstallResult, U
     let _ = std::fs::copy(&dest, prev.join(fname));
     let _ = std::fs::write(prev.join("VERSION"), remote.to_string());
 
+    // brief §7: hashed data backup before install, restorable on rollback.
+    let store = app.state::<crate::storage::Store>();
+    if let Ok(bytes) = std::fs::read(store.state_path()) {
+        let _ = std::fs::write(prev.join("state-backup.json"), &bytes);
+        let _ = std::fs::write(
+            prev.join("state-backup.sha256"),
+            hex::encode(Sha256::digest(&bytes)),
+        );
+    }
+
     handoff(&dest)
 }
 
@@ -517,15 +554,22 @@ fn handoff(dest: &std::path::Path) -> Result<InstallResult, UpdateError> {
             .arg(dest)
             .status();
         match status {
-            Ok(s) if s.success() => {
-                Ok(InstallResult { message: "Η ενημέρωση εγκαταστάθηκε. Κάνε επανεκκίνηση της εφαρμογής.".into(), staged_path: p })
-            }
-            Ok(s) => {
-                Err(UpdateError::Step { step: "dpkg".into(), url: p.clone(), detail: format!("exit {s}") })
-            }
-            Err(e) => {
-                Err(UpdateError::Step { step: "pkexec".into(), url: p.clone(), detail: format!("{e} — το επαληθευμένο πακέτο μένει στο staged path για χειροκίνητη εγκατάσταση") })
-            }
+            Ok(s) if s.success() => Ok(InstallResult {
+                message: "Η ενημέρωση εγκαταστάθηκε. Κάνε επανεκκίνηση της εφαρμογής.".into(),
+                staged_path: p,
+            }),
+            Ok(s) => Err(UpdateError::Step {
+                step: "dpkg".into(),
+                url: p.clone(),
+                detail: format!("exit {s} — χειροκίνητα: sudo dpkg -i {p}"),
+            }),
+            Err(e) => Err(UpdateError::Step {
+                step: "pkexec".into(),
+                url: p.clone(),
+                detail: format!(
+                    "{e} — το επαληθευμένο πακέτο μένει staged· χειροκίνητα: sudo dpkg -i {p}"
+                ),
+            }),
         }
     }
     #[cfg(target_os = "android")]

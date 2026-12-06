@@ -31,7 +31,7 @@ impl Store {
             lock: Mutex::new(()),
         }
     }
-    fn state_path(&self) -> PathBuf {
+    pub fn state_path(&self) -> PathBuf {
         self.dir.join("state.json")
     }
     fn backups_dir(&self) -> PathBuf {
