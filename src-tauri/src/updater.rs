@@ -38,7 +38,7 @@ const MANIFEST_FILE: &str = "latest-android.json";
 #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "android")))]
 const MANIFEST_FILE: &str = "latest.json";
 const MANIFEST_URL: &str =
-    concat!("https://github.com/OWNER/rhythmos/releases/latest/download/", MANIFEST_FILE);
+    concat!("https://github.com/chrispapasotiris/rhythmos/releases/latest/download/", MANIFEST_FILE);
 
 const ALLOWED_HOSTS: [&str; 3] = [
     "github.com",
@@ -320,7 +320,7 @@ mod tests {
         let mut m = Manifest {
             version: "99.0.0".into(),
             notes: "test".into(),
-            url: "https://github.com/OWNER/rhythmos/releases/download/v99/rhythmos.deb".into(),
+            url: "https://github.com/chrispapasotiris/rhythmos/releases/download/v99/rhythmos.deb".into(),
             sha256: "0".repeat(64),
             signature: String::new(),
         };
