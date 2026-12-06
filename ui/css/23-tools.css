@@ -51,6 +51,12 @@ html.w3d-preview #tdWrap,html.bh-preview #tdWrap{visibility:hidden!important;poi
 #scQPoly{pointer-events:fill;cursor:move;touch-action:none}
 .sc-qh{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:var(--primary);border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.5);touch-action:none;cursor:grab;z-index:3}
 .sc-qh:active{cursor:grabbing;transform:scale(1.15)}
+.sc-qh-crop{width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:3px;background:none;border:0;box-shadow:none}
+.sc-qh-crop#scQhtl{border-left:3px solid var(--primary);border-top:3px solid var(--primary)}
+.sc-qh-crop#scQhtr{border-right:3px solid var(--primary);border-top:3px solid var(--primary)}
+.sc-qh-crop#scQhbr{border-right:3px solid var(--primary);border-bottom:3px solid var(--primary)}
+.sc-qh-crop#scQhbl{border-left:3px solid var(--primary);border-bottom:3px solid var(--primary)}
+.sc-qh-crop:active{transform:none}
 #scPages{position:absolute;inset:0;display:none;overflow-y:auto;overflow-x:hidden;padding:12px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#6366f1 #11141f}
 #scPages::-webkit-scrollbar{width:8px}
 #scPages::-webkit-scrollbar-track{background:#11141f}

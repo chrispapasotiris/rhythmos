@@ -14,7 +14,7 @@
 .sy-note{font-size:.78rem;color:var(--muted);line-height:1.5;margin:8px 0}
 .sy-err{font-size:.82rem;color:#dc2626;line-height:1.5;margin:8px 0}
 .sy-qr{display:flex;justify-content:center;padding:10px;background:#fff;border-radius:14px;margin:10px 0}
-.sy-qr svg{width:min(320px,calc(100vw - 92px));height:min(320px,calc(100vw - 92px));display:block}
+.sy-qr canvas{display:block;margin:0 auto;max-width:100%;image-rendering:pixelated}
 .sy-video{width:100%;border-radius:14px;background:#000;aspect-ratio:4/3;object-fit:cover}
 .sy-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .sy-roles{display:grid;gap:10px}

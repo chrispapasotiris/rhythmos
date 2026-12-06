@@ -17,18 +17,26 @@ function close(){
   if(hostInfo){invoke('sync_host_stop',{}).catch(function(){});hostInfo=null;}
   if(root)root.style.display='none';
 }
-function qrSvg(text){
+function qrCanvas(text,avail){
   var ecc='H',qr;
   try{qr=window.qrcode(0,ecc);qr.addData(text);qr.make();}
   catch(e){qr=window.qrcode(0,'M');qr.addData(text);qr.make();}
-  var n=qr.getModuleCount(),q=4,N=n+q*2,d='',r,c;
-  for(r=0;r<n;r++)for(c=0;c<n;c++)if(qr.isDark(r,c))d+='M'+(c+q)+' '+(r+q)+'h1v1h-1z';
-  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+N+' '+N+'" width="320" height="320" shape-rendering="crispEdges" role="img" aria-label="QR pairing"><rect width="'+N+'" height="'+N+'" fill="#ffffff"/><path d="'+d+'" fill="#0b0d12"/></svg>';
+  var n=qr.getModuleCount(),q=4,N=n+q*2;
+  var box=Math.max(200,avail||Math.min(388,window.innerWidth-76));
+  var cell=Math.max(2,Math.floor(box/N));var S=cell*N;
+  var cv=document.createElement('canvas');cv.width=S;cv.height=S;
+  var cx=cv.getContext('2d');
+  cx.fillStyle='#ffffff';cx.fillRect(0,0,S,S);
+  cx.fillStyle='#0b0d12';
+  for(var r=0;r<n;r++)for(var c=0;c<n;c++)if(qr.isDark(r,c))cx.fillRect((c+q)*cell,(r+q)*cell,cell,cell);
+  cv.style.width=S+'px';cv.style.height=S+'px';cv.style.display='block';cv.style.margin='0 auto';
+  cv.setAttribute('role','img');cv.setAttribute('aria-label','QR pairing');
+  return cv;
 }
 function hostView(){
   var body=el('syBody');
   body.innerHTML='<p class="sy-note">Η άλλη συσκευή σκανάρει αυτό το QR. Μόνο τοπικό δίκτυο — τίποτα δεν φεύγει στο internet.</p>'
-    +'<div class="sy-qr" id="syQr"></div>'
+    +'<div class="sy-qr" id="syQr"><span style="color:#0b0d12;font-size:.8rem">Δημιουργία QR…</span></div>'
     +'<p class="sy-note" id="syExp"></p>'
     +'<p class="sy-note">Ανέβασε τη φωτεινότητα της οθόνης στο μέγιστο για καλύτερη σάρωση.</p>'
     +'<p class="sy-note">Κράτα την οθόνη ανοιχτή και την εφαρμογή στο προσκήνιο όσο περιμένεις σκανάρισμα.</p>'
@@ -36,7 +44,9 @@ function hostView(){
   el('syCancel').onclick=close;
   invoke('sync_host_start',{stateJson:JSON.stringify(window.state)}).then(function(info){
     hostInfo=info;
-    el('syQr').innerHTML=qrSvg(info.envelope);
+    var q=el('syQr');q.innerHTML='';
+    try{q.appendChild(qrCanvas(info.envelope,Math.max(200,q.clientWidth-20)));}
+    catch(err){q.innerHTML='<span style="color:#dc2626;font-size:.8rem">Αποτυχία δημιουργίας QR: '+String(err&&err.message||err)+'</span>';}
     var tick=function(){
       var left=Math.max(0,Math.round((info.expires-Date.now())/1000));
       var e=el('syExp');if(e)e.textContent='Ισχύει για '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+' · μία χρήση';
@@ -84,13 +94,14 @@ function scanView(){
     var tr=stream.getVideoTracks()[0];
     tr.applyConstraints({advanced:[{torch:true}]}).catch(function(){toast('Ο φακός δεν υποστηρίζεται εδώ.');});
   };
+  var startCam=function(){
   navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false}).then(function(s){
     stream=s;
     var tr0=s.getVideoTracks()[0];
     if(tr0&&tr0.applyConstraints)tr0.applyConstraints({advanced:[{focusMode:'manual',focusDistance:0.72}]}).catch(function(){
       tr0.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(function(){});
     });
-    var v=el('syVideo');v.srcObject=s;v.play();
+    var v=el('syVideo');v.style.display='block';v.srcObject=s;v.play();
     var cv=document.createElement('canvas');
     var loop=function(ts){
       raf=requestAnimationFrame(loop);
@@ -108,6 +119,13 @@ function scanView(){
     body.innerHTML='<p class="sy-err">Δεν δόθηκε πρόσβαση στην κάμερα.</p><p class="sy-note">Μπορείς να σκανάρεις από φωτογραφία, ή να αλλάξεις ρόλο («Δείξε QR») και να σκανάρει η άλλη συσκευή.</p><div class="sy-actions"><button type="button" class="btn btn-ghost" id="syBack3">Πίσω</button></div>';
     el('syBack3').onclick=rolesView;
   });
+  };
+  /* Η κάμερα ανοίγει ΜΟΝΟ μετά από ρητή ενέργεια χρήστη → το OS ρωτά άδεια */
+  var gate=document.createElement('div');
+  gate.innerHTML='<p class="sy-note">Η κάμερα ανοίγει μόνο αφού το επιτρέψεις. Θα ζητηθεί άδεια από τη συσκευή.</p><div class="sy-actions"><button type="button" class="btn btn-primary" id="syCamGo">Άνοιγμα κάμερας</button></div>';
+  body.insertBefore(gate,body.firstChild);
+  el('syCamGo').onclick=function(){gate.remove();startCam();};
+  var v0=el('syVideo');if(v0)v0.style.display='none';
 }
 function gotEnvelope(text){
   var env=window.rhSync.parseEnvelope(text);
@@ -140,7 +158,7 @@ function rolesView(){
 function place(){
   if(!root)return;
   var card=root.querySelector('.sy-card'),b=document.getElementById('syncBtn');
-  var vw=window.innerWidth,vh=window.innerHeight,w=Math.min(380,vw-24);
+  var vw=window.innerWidth,vh=window.innerHeight,w=Math.min(420,vw-24);
   var r=b?b.getBoundingClientRect():{left:vw-52,right:vw-12,bottom:56};
   var right=Math.max(12+w,Math.min(vw-12,r.right)),left=right-w;
   var top=Math.max(12,Math.min(r.bottom+10,vh-96));

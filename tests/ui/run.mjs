@@ -148,14 +148,14 @@ ok('pdf tools: merge + split with caps', /PDFDocument\.create/.test(pd) && /copy
 ok('s2 wired in index', idxHtml.includes('vendor/jsqr-1.4.0.js') && idxHtml.includes('js/49-sync-ui.js') && idxHtml.includes('js/51-pdf-tools.js'));
 ok('rust host receives peer state', /sync_host_take/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')));
 ok('toggle hidden inside tools', /rh-in-tool/.test(shell) && /TOOL_ROOTS/.test(shell));
-ok('crop and quad are separate modes; corners always, edges crop-only', /scModeCrop/.test(scanner) && /scModeQuad/.test(scanner) && /h\.style.display='';\}\);/.test(scanner) && /cropMode==='crop'\?'':'none'/.test(scanner));
+ok('crop and quad are separate modes; corners always, edges crop-only', /scModeCrop/.test(scanner) && /scModeQuad/.test(scanner) && /h\.style.display='';h\.classList\.toggle\('sc-qh-crop',cropMode==='crop'\)/.test(scanner) && /cropMode==='crop'\?'':'none'/.test(scanner));
 ok('side-panel main queries scoped', /\\bmain\\b/.test(shell) && /rhBody_'\+ctx/.test(shell));
 const up = readFileSync(path.join(jsDir, '52-update-ui.js'), 'utf8');
 const upRs = readFileSync(path.join(ROOT, 'src-tauri', 'src', 'updater.rs'), 'utf8');
 ok('update UI: consent + progress + cancel + rollback', /set_internet_consent/.test(up) && /update-progress/.test(up) && /cancel_update/.test(up) && /rollback_update/.test(up));
 ok('updater: consent fail-closed + digest cross-check + part rename', /unwrap_or\(false\)/.test(upRs) && /cross_check_digest/.test(upRs) && /with_extension\("part"\)/.test(upRs) && /api.github.com/.test(upRs));
 const rel = readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
-ok('handles laid out every render', /layoutQuad\(\)\{[\s\S]{0,900}?layoutEdges\(\);/.test(scanner));
+ok('handles laid out every render', /layoutQuad\(\)\{[\s\S]{0,1400}?layoutEdges\(\);/.test(scanner));
 ok('shell does not swallow header', /pointer-events:none/.test(readFileSync(path.join(UI,'css','24-desktop.css'),'utf8')));
 ok('toolbar injection tab-gated', /if\(currentTab!=='activities'\)return;/.test(readFileSync(path.join(jsDir,'27-polish.js'),'utf8')));
 ok('pdf editor viewer present', /pagesView/.test(pd) && /pdfjsLib/.test(pd) && /pd-grid/.test(readFileSync(path.join(UI,'css','25-sync-pdf.css'),'utf8')) && idxHtml.includes('vendor/pdfjs-3.11.174.min.js'));
@@ -164,11 +164,15 @@ ok('sync button own class, gear menu untouched', /className='sync-btn'/.test(sy)
 ok('previous sync icon restored', /M4 12a8 8 0 0 1 14-5/.test(sy));
 ok('brief contract: IDENTICAL + focus + dedupe + isolation', /resp\.IDENTICAL/.test(sy) && /focusDistance:0\.72/.test(sy) && /lastData/.test(sy) && /AP\/client isolation/.test(sy));
 ok('commitEdit restored (Τέλος/back/X alive)', /function commitEdit\(\)/.test(scanner));
-ok('crop shows corners AND edges, thin handles', /h\.style.display='';\}\);/.test(scanner) && /width:16px;height:16px/.test(readFileSync(path.join(UI,'css','23-tools.css'),'utf8')) && /width:26px;height:7px/.test(readFileSync(path.join(UI,'css','23-tools.css'),'utf8')));
+ok('crop shows corners AND edges, thin handles', /h\.style.display='';h\.classList\.toggle\('sc-qh-crop',cropMode==='crop'\)/.test(scanner) && /width:16px;height:16px/.test(readFileSync(path.join(UI,'css','23-tools.css'),'utf8')) && /width:26px;height:7px/.test(readFileSync(path.join(UI,'css','23-tools.css'),'utf8')));
 ok('grid icon-like: no info, bare play', /\.act-grid3 \.metrics,/.test(actCss) && /content:'▶';font-size:1\.6rem/.test(actCss));
 ok('list thin bar handle + shorter metrics', /\.card\.activity \.rh-grip\{position:absolute/.test(actCss) && /padding:4px 7px;gap:2px/.test(actCss));
 ok('sync popover opaque sheet + anchored under button', /\.sy-card\{position:absolute;background:var\(--sheet-bg\)/.test(readFileSync(path.join(UI,'css','25-sync-pdf.css'),'utf8')) && /function place\(\)/.test(sy) && /syncBtn/.test(sy));
-ok('QR svg explicit size + quiet zone', /viewBox="0 0 '\+N/.test(sy) && /width="320" height="320"/.test(sy) && /q=4/.test(sy));
+ok('QR canvas explicit px + quiet zone', /function qrCanvas\(text,avail\)/.test(sy) && /cv\.style\.width=S\+'px'/.test(sy) && /q=4,N=n\+q\*2/.test(sy));
+ok('crop: corner = two edge handles, edges axis-locked', /if\(cropMode==='crop'\)\{if\(which==='L'\|\|which==='R'\)dy=0;else dx=0;\}/.test(scanner) && /var vp=\(k===0\|\|k===3\)\?\[0,3\]:\[1,2\]/.test(scanner));
+ok('crop corners are brackets not dots', /\.sc-qh-crop#scQhtl\{border-left:3px solid/.test(readFileSync(path.join(UI,'css','23-tools.css'),'utf8')));
+ok('filter preview-only (no DB.put in setFilter)', /function setFilter\(f\)\{\nvar pg=S\.pages\[S\.idx\];if\(!pg\)return;\n\/\* Προεπισκόπηση μόνο/.test(scanner));
+ok('camera opens only after explicit consent button', /syCamGo/.test(sy) && /gate\.remove\(\);startCam\(\);/.test(sy));
 ok('rust: IDENTICAL uppercase + RFC1918 peer filter', /IDENTICAL/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')) && /non-local-peer/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')));
 ok('release order sbom-prune-sums-attest-publish-postcheck', rel.indexOf('Merged SBOM') < rel.indexOf('Prune non-publishable') && rel.indexOf('Prune non-publishable') < rel.indexOf('Sign manifests') && rel.indexOf('Sign manifests') < rel.indexOf('Attest build provenance') && rel.indexOf('Attest build provenance') < rel.indexOf('Publish release') && rel.indexOf('Publish release') < rel.indexOf('Post-publish'));
 

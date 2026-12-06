@@ -95,7 +95,7 @@ dd[k+3]=255;k+=4;
 }}
 octx.putImageData(od,0,0);return out;
 }
-function renderPage(pg,maxSide,applyCrop){
+function renderPage(pg,maxSide,applyCrop,fOverride){
 return loadImg(pg.blob).then(function(im){
 var o=oriented(im,pg.rot),sc=Math.min(1,maxSide/Math.max(o.w,o.h));
 var w=Math.max(1,Math.round(o.w*sc)),h=Math.max(1,Math.round(o.h*sc));
@@ -105,7 +105,7 @@ cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
 cx.save();cx.translate(w/2,h/2);cx.rotate(pg.rot*Math.PI/180);cx.scale(sc,sc);
 cx.drawImage(im,-im.width/2,-im.height/2);cx.restore();
 if(applyCrop&&!isFull(pg.quad))cv=warp(cv,pg.quad);
-if(pg.filter==='boost'){
+if((fOverride||pg.filter)==='boost'){
 var ctx2=cv.getContext('2d',{willReadFrequently:true});
 var id=ctx2.getImageData(0,0,cv.width,cv.height);enhance(id.data,cv.width,cv.height,'boost');ctx2.putImageData(id,0,0);
 }
@@ -480,7 +480,7 @@ g.children[2+t].setAttribute('x1',c.x*100);g.children[2+t].setAttribute('y1',c.y
 g.children[2+t].setAttribute('x2',d.x*100);g.children[2+t].setAttribute('y2',d.y*100);
 }
 ['tl','tr','br','bl'].forEach(function(k,i){
-var h=$('scQh'+k);h.style.left=(quad[i].x*100)+'%';h.style.top=(quad[i].y*100)+'%';h.style.display='';});
+var h=$('scQh'+k);h.style.left=(quad[i].x*100)+'%';h.style.top=(quad[i].y*100)+'%';h.style.display='';h.classList.toggle('sc-qh-crop',cropMode==='crop');h.title=cropMode==='crop'?'Σύρε τη γωνία: κινούνται και οι δύο πλευρές (σαν τις λαβές των μέσων)':'Σύρε τη γωνία ελεύθερα';});
 layoutEdges();
 }
 /* CROP v2: 8 λαβές ΠΑΝΤΑ ορατές — οι γωνίες ελεύθερες, οι πλευρές άκαμπτες
@@ -499,6 +499,7 @@ var mnx=Math.min(q0[0].x,q0[1].x),mxx=Math.max(q0[0].x,q0[1].x);
 var mny=Math.min(q0[0].y,q0[1].y),mxy=Math.max(q0[0].y,q0[1].y);
 function mv(ev){
 var p=pt(ev),dx=clamp(p.x-s.x,-mnx,1-mxx),dy=clamp(p.y-s.y,-mny,1-mxy);
+if(cropMode==='crop'){if(which==='L'||which==='R')dy=0;else dx=0;}
 idx.forEach(function(i,k){quad[i].x=q0[k].x+dx;quad[i].y=q0[k].y+dy;});
 layoutQuad();}
 function up(){document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up);}
@@ -509,15 +510,21 @@ var pg=S.pages[S.idx];if(!pg)return;
 pg.quad=quad.map(function(p){return{x:p.x,y:p.y};});
 DB.put(pg);
 }
+function boostCopy(cv){
+var c2=document.createElement('canvas');c2.width=cv.width;c2.height=cv.height;
+var x=c2.getContext('2d',{willReadFrequently:true});x.drawImage(cv,0,0);
+var id=x.getImageData(0,0,c2.width,c2.height);enhance(id.data,c2.width,c2.height,'boost');x.putImageData(id,0,0);return c2;}
+function applyPreview(pg){
+return renderPage(pg,PREV,false,'orig').then(function(cv){
+S.origPrev=cv;lastPreview=pg.filter==='boost'?boostCopy(cv):cv;
+requestAnimationFrame(function(){fitPreview(lastPreview);layoutQuad();});
+}).catch(function(){toast('Η εικόνα δεν διαβάζεται.');setMode('pages');});}
 function openEdit(i){
 var pg=S.pages[i];if(!pg)return;
 S.idx=i;setMode('edit');
 quad=pg.quad.map(function(p){return{x:p.x,y:p.y};});
 chips();layoutQuad();
-renderPage(pg,PREV,false).then(function(cv){
-lastPreview=cv;
-requestAnimationFrame(function(){fitPreview(cv);layoutQuad();});
-}).catch(function(){toast('Η εικόνα δεν διαβάζεται.');setMode('pages');});}
+applyPreview(pg);}
 function navEdit(d){
 var n=S.pages.length;if(n<2)return;
 commitEdit();
@@ -528,18 +535,34 @@ var pg=S.pages[S.idx];if(!pg)return;
 Array.prototype.forEach.call($('scChips').querySelectorAll('[data-f]'),function(b){b.classList.toggle('on',b.dataset.f===pg.filter);});}
 function setFilter(f){
 var pg=S.pages[S.idx];if(!pg)return;
-pg.filter=f;chips();DB.put(pg);
-renderPage(pg,PREV,false).then(function(cv){lastPreview=cv;fitPreview(cv);layoutQuad();renderPages();}).catch(function(){toast('Η εικόνα δεν διαβάζεται.');});}
+/* Προεπισκόπηση μόνο — δεν αποθηκεύεται μόνιμα στη σελίδα */
+pg.filter=f;chips();
+if(S.origPrev){lastPreview=f==='boost'?boostCopy(S.origPrev):S.origPrev;fitPreview(lastPreview);layoutQuad();renderPages();}
+else applyPreview(pg).then(function(){renderPages();});}
 function rotate(){
 var pg=S.pages[S.idx];if(!pg)return;
 pg.rot=(pg.rot+90)%360;
 var r=function(p){return{x:1-p.y,y:p.x};};
 quad=[r(quad[3]),r(quad[0]),r(quad[1]),r(quad[2])];
 layoutQuad();
-renderPage(pg,PREV,false).then(function(cv){lastPreview=cv;fitPreview(cv);layoutQuad();});}
+applyPreview(pg);}
 function pt(e){var r=$('scWrap').getBoundingClientRect();return{x:clamp((e.clientX-r.left)/r.width,0,1),y:clamp((e.clientY-r.top)/r.height,0,1)};}
 function dragCorner(k,e){
 e.preventDefault();e.stopPropagation();
+if(cropMode==='crop'){
+/* Αποκοπή: η γωνία κινεί τις δύο προσκείμενες πλευρές όπως οι λαβές των μέσων — το ορθογώνιο μένει ορθογώνιο */
+var s=pt(e),q0=quad.map(function(p){return{x:p.x,y:p.y};});
+var vp=(k===0||k===3)?[0,3]:[1,2],hp=(k===0||k===1)?[0,1]:[3,2];
+var mnx=Math.min(q0[vp[0]].x,q0[vp[1]].x),mxx=Math.max(q0[vp[0]].x,q0[vp[1]].x);
+var mny=Math.min(q0[hp[0]].y,q0[hp[1]].y),mxy=Math.max(q0[hp[0]].y,q0[hp[1]].y);
+var mv2=function(ev){
+var p=pt(ev),dx=clamp(p.x-s.x,-mnx,1-mxx),dy=clamp(p.y-s.y,-mny,1-mxy);
+vp.forEach(function(i){quad[i].x=q0[i].x+dx;});
+hp.forEach(function(i){quad[i].y=q0[i].y+dy;});
+layoutQuad();};
+var up2=function(){document.removeEventListener('pointermove',mv2);document.removeEventListener('pointerup',up2);document.removeEventListener('pointercancel',up2);};
+document.addEventListener('pointermove',mv2);document.addEventListener('pointerup',up2);document.addEventListener('pointercancel',up2);
+return;}
 function mv(ev){quad[k]=pt(ev);layoutQuad();}
 function up(){document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up);}
 document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);}
