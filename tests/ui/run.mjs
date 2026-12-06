@@ -78,7 +78,7 @@ ok('scanner no confusing toggle', !/edgeToggle/.test(scanner) && !/scEdge/.test(
 const acts = readFileSync(path.join(jsDir, '39-activities.js'), 'utf8');
 const actCss = readFileSync(path.join(ROOT, 'ui/css/21-activities.css'), 'utf8');
 ok('activities grid view present', /function rhActSetView\(/.test(acts) && /act-grid3/.test(actCss) && /repeat\(3,minmax\(0,1fr\)\)/.test(actCss));
-ok('activities compact metrics', /\.activity \.metric\{padding:6px 8px/.test(actCss));
+ok('activities compact metrics', /\.activity \.metric\{padding:4px 7px/.test(actCss));
 ok('grid class cannot leak to other tabs', /g&&currentTab==='activities'/.test(acts));
 ok('grid minimal cards 1:1.25 + play', /aspect-ratio:1\/1\.25/.test(actCss) && /content:'▶'/.test(actCss));
 
@@ -148,7 +148,7 @@ ok('pdf tools: merge + split with caps', /PDFDocument\.create/.test(pd) && /copy
 ok('s2 wired in index', idxHtml.includes('vendor/jsqr-1.4.0.js') && idxHtml.includes('js/49-sync-ui.js') && idxHtml.includes('js/51-pdf-tools.js'));
 ok('rust host receives peer state', /sync_host_take/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')));
 ok('toggle hidden inside tools', /rh-in-tool/.test(shell) && /TOOL_ROOTS/.test(shell));
-ok('crop and quad are separate modes', /scModeCrop/.test(scanner) && /scModeQuad/.test(scanner) && /cropMode==='quad'\?'':'none'/.test(scanner) && /cropMode==='crop'\?'':'none'/.test(scanner));
+ok('crop and quad are separate modes; corners always, edges crop-only', /scModeCrop/.test(scanner) && /scModeQuad/.test(scanner) && /h\.style.display='';\}\);/.test(scanner) && /cropMode==='crop'\?'':'none'/.test(scanner));
 ok('side-panel main queries scoped', /\\bmain\\b/.test(shell) && /rhBody_'\+ctx/.test(shell));
 const up = readFileSync(path.join(jsDir, '52-update-ui.js'), 'utf8');
 const upRs = readFileSync(path.join(ROOT, 'src-tauri', 'src', 'updater.rs'), 'utf8');
@@ -163,6 +163,10 @@ ok('compact scanner toolbar, neutral Τέλος', /sc-mode/.test(scanner) && !/s
 ok('sync button own class, gear menu untouched', /className='sync-btn'/.test(sy) && !/className='gear-btn'/.test(sy));
 ok('previous sync icon restored', /M4 12a8 8 0 0 1 14-5/.test(sy));
 ok('brief contract: IDENTICAL + focus + dedupe + isolation', /resp\.IDENTICAL/.test(sy) && /focusDistance:0\.72/.test(sy) && /lastData/.test(sy) && /AP\/client isolation/.test(sy));
+ok('commitEdit restored (Τέλος/back/X alive)', /function commitEdit\(\)/.test(scanner));
+ok('crop shows corners AND edges, thin handles', /h\.style.display='';\}\);/.test(scanner) && /width:16px;height:16px/.test(readFileSync(path.join(UI,'css','23-tools.css'),'utf8')) && /width:26px;height:7px/.test(readFileSync(path.join(UI,'css','23-tools.css'),'utf8')));
+ok('grid icon-like: no info, bare play', /\.act-grid3 \.metrics,/.test(actCss) && /content:'▶';font-size:1\.6rem/.test(actCss));
+ok('list thin bar handle + shorter metrics', /\.card\.activity \.rh-grip\{position:absolute/.test(actCss) && /padding:4px 7px;gap:2px/.test(actCss));
 ok('rust: IDENTICAL uppercase + RFC1918 peer filter', /IDENTICAL/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')) && /non-local-peer/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')));
 ok('release order sbom-prune-sums-attest-publish-postcheck', rel.indexOf('Merged SBOM') < rel.indexOf('Prune non-publishable') && rel.indexOf('Prune non-publishable') < rel.indexOf('Sign manifests') && rel.indexOf('Sign manifests') < rel.indexOf('Attest build provenance') && rel.indexOf('Attest build provenance') < rel.indexOf('Publish release') && rel.indexOf('Publish release') < rel.indexOf('Post-publish'));
 

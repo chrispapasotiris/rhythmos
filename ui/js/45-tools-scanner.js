@@ -480,7 +480,7 @@ g.children[2+t].setAttribute('x1',c.x*100);g.children[2+t].setAttribute('y1',c.y
 g.children[2+t].setAttribute('x2',d.x*100);g.children[2+t].setAttribute('y2',d.y*100);
 }
 ['tl','tr','br','bl'].forEach(function(k,i){
-var h=$('scQh'+k);h.style.left=(quad[i].x*100)+'%';h.style.top=(quad[i].y*100)+'%';h.style.display=cropMode==='quad'?'':'none';});
+var h=$('scQh'+k);h.style.left=(quad[i].x*100)+'%';h.style.top=(quad[i].y*100)+'%';h.style.display='';});
 layoutEdges();
 }
 /* CROP v2: 8 λαβές ΠΑΝΤΑ ορατές — οι γωνίες ελεύθερες, οι πλευρές άκαμπτες
@@ -504,6 +504,11 @@ layoutQuad();}
 function up(){document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up);}
 document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);}
 
+function commitEdit(){
+var pg=S.pages[S.idx];if(!pg)return;
+pg.quad=quad.map(function(p){return{x:p.x,y:p.y};});
+DB.put(pg);
+}
 function openEdit(i){
 var pg=S.pages[i];if(!pg)return;
 S.idx=i;setMode('edit');
@@ -524,7 +529,7 @@ Array.prototype.forEach.call($('scChips').querySelectorAll('[data-f]'),function(
 function setFilter(f){
 var pg=S.pages[S.idx];if(!pg)return;
 pg.filter=f;chips();DB.put(pg);
-renderPage(pg,PREV,false).then(function(cv){lastPreview=cv;fitPreview(cv);});}
+renderPage(pg,PREV,false).then(function(cv){lastPreview=cv;fitPreview(cv);layoutQuad();renderPages();}).catch(function(){toast('Η εικόνα δεν διαβάζεται.');});}
 function rotate(){
 var pg=S.pages[S.idx];if(!pg)return;
 pg.rot=(pg.rot+90)%360;
