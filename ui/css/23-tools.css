@@ -118,3 +118,8 @@ html.w3d-preview #tdWrap,html.bh-preview #tdWrap{visibility:hidden!important;poi
 #scConfirm.open{display:grid}
 .sc-cbox{width:min(320px,86%);background:#151a29;border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:16px;box-shadow:0 18px 44px rgba(0,0,0,.55)}
 .sc-cbox p{margin:0 0 14px;font-size:.85rem;line-height:1.5;color:#c8d0e6}
+/* EDGE MODE v1 — άκαμπτες πλευρές στο crop του σαρωτή */
+.sc-qedge{position:absolute;width:34px;height:14px;margin:-7px 0 0 -17px;border-radius:8px;background:var(--primary);border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.5);touch-action:none;cursor:ns-resize;z-index:4}
+.sc-qedge-l,.sc-qedge-r{width:14px;height:34px;margin:-17px 0 0 -7px;cursor:ew-resize}
+.sc-qedge:active{transform:scale(1.12)}
+#scEdge.on{background:linear-gradient(135deg,var(--primary),var(--primary2,#8b5cf6));border-color:transparent;color:#fff}
