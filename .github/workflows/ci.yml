@@ -36,7 +36,7 @@ jobs:
         run: cargo fmt --check
       - name: clippy
         working-directory: src-tauri
-        run: cargo clippy --all-targets
+        run: cargo clippy --all-targets -- -D warnings
       - name: tests
         working-directory: src-tauri
         run: cargo test

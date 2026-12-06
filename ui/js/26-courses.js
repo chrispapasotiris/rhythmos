@@ -187,7 +187,7 @@ var catOpts='<option value="">Αυτόματο από το όνομα</option>'+
 var body='<div class="field"><label>Όνομα</label><input id="fName" value="'+esc(d.name)+'"></div>'
 +'<div class="field"><label>Κατηγορία</label><select id="fCat">'+catOpts+'</select></div>'
 +'<div class="rh-two"><div class="field"><label>Σύντομο</label><input id="fShort" maxlength="2" value="'+esc(d.short)+'"></div>'
-+'<div class="field"><label>Χρώμα</label><input id="fColor" type="color" value="'+d.color+'" style="width:100%;padding:4px;height:42px"></div></div>'
++'<div class="field"><label>Χρώμα</label><input id="fColor" type="color" value="'+d.color+'" style="width:100%;padding:4px;height:42px;background:'+d.color+'"></div></div>'
 +'<div class="field"><label>Περιγραφή</label><input id="fDesc" value="'+esc(d.desc||'')+'"></div>'
 +'<div class="rh-two"><div class="field"><label>Ημερήσιο όριο (λεπτά)</label><input id="fDaily" type="number" min="5" max="1440" step="5" value="'+d.daily+'"></div>'
 +'<div class="field"><label>Εβδομαδιαίο όριο (λεπτά)</label><input id="fWeekly" type="number" min="5" max="10080" step="5" value="'+d.weekly+'"></div></div>'

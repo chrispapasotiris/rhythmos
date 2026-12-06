@@ -358,20 +358,20 @@ fn handoff(dest: &std::path::Path) -> Result<InstallResult, UpdateError> {
             .status();
         match status {
             Ok(s) if s.success() => {
-                return Ok(InstallResult {
+                Ok(InstallResult {
                     message: "Η ενημέρωση εγκαταστάθηκε. Κάνε επανεκκίνηση της εφαρμογής.".into(),
                     staged_path: p,
-                });
+                })
             }
             Ok(s) => {
-                return Err(UpdateError::Step {
+                Err(UpdateError::Step {
                     step: "dpkg".into(),
                     url: p.clone(),
                     detail: format!("exit {s}"),
-                });
+                })
             }
             Err(e) => {
-                return Err(UpdateError::Step { step: "pkexec".into(), url: p.clone(), detail: format!("{e} — το επαληθευμένο πακέτο μένει στο staged path για χειροκίνητη εγκατάσταση") });
+                Err(UpdateError::Step { step: "pkexec".into(), url: p.clone(), detail: format!("{e} — το επαληθευμένο πακέτο μένει στο staged path για χειροκίνητη εγκατάσταση") })
             }
         }
     }

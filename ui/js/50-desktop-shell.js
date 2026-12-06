@@ -76,6 +76,7 @@ function renderAllPanels(){
     namespace(body,tab);
   });
   currentTab=savedTab;ctx=null;host.innerHTML='';
+  if(typeof rhActApplyView==='function')rhActApplyView();
   detached.forEach(function(d){d[1].insertBefore(d[0],d[2]&&d[2].parentNode===d[1]?d[2]:null);});
 }
 function applyPositions(){
@@ -86,7 +87,7 @@ function buildShell(){
   order.forEach(function(tab){
     var p=document.createElement('div');p.className='rh-panel';p.id='rhPanel_'+tab;p.setAttribute('data-tab',tab);
     var hd=document.createElement('div');hd.className='rh-ph';
-    hd.innerHTML='<span class="rh-grip" aria-hidden="true">⠿</span><span class="rh-pt">'+TITLES[tab]+'</span>';
+    hd.innerHTML='<span class="rh-bar" aria-hidden="true"></span><span class="rh-pt">'+TITLES[tab]+'</span>';
     hd.title='Σύρε για ανταλλαγή θέσης με άλλο πλαίσιο';
     var bd=document.createElement('div');bd.className='rh-pb';bd.id='rhBody_'+tab;
     p.appendChild(hd);p.appendChild(bd);sh.appendChild(p);

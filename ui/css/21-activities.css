@@ -22,7 +22,6 @@
 .rh-cat-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:middle}
 .rh-grip{flex:0 0 auto;width:34px;height:34px;display:grid;place-items:center;border-radius:11px;border:1px solid var(--line);background:var(--soft);color:var(--muted);font-size:.95rem;cursor:grab;touch-action:none;user-select:none}
 .rh-grip:active{cursor:grabbing;background:var(--primary);color:#fff;border-color:transparent}
-
 /* Compact metrics v1 — λιγότερο ύψος σε ΟΛΕΣ τις διατάξεις, ίδια πληροφορία */
 .activity .metric{padding:6px 8px;gap:3px}
 .activity .metric>span{margin:0;font-size:.58rem}
@@ -33,20 +32,23 @@
 .rh-viewbar{display:flex;gap:6px;margin-top:8px}
 .rh-viewbar button{flex:1;padding:7px 8px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font:700 .72rem system-ui,sans-serif;cursor:pointer}
 .rh-viewbar button.on{background:var(--primary);border-color:transparent;color:#fff}
-/* Πλέγμα 3×3: μικρότερες κάρτες, ίδιες λειτουργίες */
-#view.act-grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:start}
-#view.act-grid3>#rhActTools,#view.act-grid3>.actions,#view.act-grid3>.section-title,#view.act-grid3>.rh-study-head,#view.act-grid3>.rh-mk-bar,#view.act-grid3>#rh-monthly-card,#view.act-grid3>.rh-empty{grid-column:1/-1}
-#view.act-grid3 .card.activity{padding:10px;margin:0}
-#view.act-grid3 .activity-head .icon{width:30px;height:30px;font-size:.8rem}
-#view.act-grid3 .activity-title h3{font-size:.82rem}
-#view.act-grid3 .activity-title p{font-size:.62rem}
-#view.act-grid3 .metrics{gap:4px;margin:8px 0}
-#view.act-grid3 .metric{padding:4px 6px;gap:2px}
-#view.act-grid3 .metric>span{font-size:.55rem}
-#view.act-grid3 .metric>strong{font-size:.75rem}
-#view.act-grid3 .metric>small{font-size:.55rem}
-#view.act-grid3 .metric .progress{display:none}
-#view.act-grid3 .note{font-size:.62rem;margin:6px 0 0}
-#view.act-grid3 .actions{gap:4px}
-#view.act-grid3 .actions .btn{padding:7px 6px;font-size:.68rem}
-@media(max-width:700px){#view.act-grid3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Πλέγμα 3×3 v2: μινιμαλιστικές κάρτες 1:1.25 για έμπειρους χρήστες */
+.act-grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:start}
+.act-grid3>#rhActTools,.act-grid3>.actions,.act-grid3>.section-title,.act-grid3>.rh-study-head,.act-grid3>.rh-mk-bar,.act-grid3>#rh-monthly-card,.act-grid3>.rh-empty{grid-column:1/-1}
+.act-grid3 .card.activity{position:relative;display:flex;flex-direction:column;aspect-ratio:1/1.25;padding:14px 10px 10px;margin:0;overflow:hidden}
+.act-grid3 .metrics,.act-grid3 .note,.act-grid3 .pill,.act-grid3 .rh-inf-btn,.act-grid3 .activity-title p{display:none}
+.act-grid3 .activity-head{gap:8px}
+.act-grid3 .activity-head .icon{width:26px;height:26px;font-size:.72rem;flex:0 0 auto}
+.act-grid3 .activity-title h3{font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.act-grid3 .rh-grip{position:absolute;top:5px;left:50%;transform:translateX(-50%);width:44px;height:4px;padding:0;border:0;border-radius:99px;background:var(--muted);opacity:.45;font-size:0;cursor:grab}
+.act-grid3 .actions{margin-top:auto;justify-content:center;align-items:center;gap:6px}
+.act-grid3 .actions .btn{flex:0 0 auto}
+.act-grid3 .actions .btn-primary,.act-grid3 .actions .btn-stop,.act-grid3 .actions .btn-warn{font-size:0;width:46px;height:46px;border-radius:50%;padding:0}
+.act-grid3 .actions .btn-primary::after,.act-grid3 .actions .btn-warn::after{content:'▶';font-size:1.05rem}
+.act-grid3 .actions .btn-stop::after{content:'■';font-size:.95rem}
+.act-grid3 .actions .btn[disabled]{font-size:0;width:46px;height:46px;border-radius:50%;padding:0}
+.act-grid3 .actions .btn[disabled]::after{content:'—';font-size:1rem}
+.act-grid3 .actions .btn-ghost,.act-grid3 .actions .btn-ghost-danger{position:absolute;top:6px;width:24px;height:24px;padding:0;font-size:.7rem;border-radius:8px}
+.act-grid3 .actions .btn-ghost-danger{right:6px}
+.act-grid3 .actions .btn-ghost{right:34px}
+@media(max-width:700px){.act-grid3{grid-template-columns:repeat(2,minmax(0,1fr))}}

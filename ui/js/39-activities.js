@@ -60,7 +60,7 @@ function rhActFilter(){
   });
 }
 function rhActSetView(v){state.ui=state.ui||{};state.ui.actView=(v==='grid3')?'grid3':'list';saveState();rhActApplyView();}
-function rhActApplyView(){var m=document.getElementById('view');if(!m)return;var g=!!(state.ui&&state.ui.actView==='grid3');m.classList.toggle('act-grid3',g);var a=document.getElementById('rhViewList'),b=document.getElementById('rhViewGrid');if(a)a.classList.toggle('on',!g);if(b)b.classList.toggle('on',g);}
+function rhActApplyView(){var g=!!(state.ui&&state.ui.actView==='grid3');var m=document.getElementById('view');if(m)m.classList.toggle('act-grid3',g&&currentTab==='activities');var pb=document.getElementById('rhBody_activities');if(pb)pb.classList.toggle('act-grid3',g);var a=document.getElementById('rhViewList'),b=document.getElementById('rhViewGrid');if(a)a.classList.toggle('on',!g);if(b)b.classList.toggle('on',g);}
 function rhSortBy(k){
   var now=Date.now(),ws=startOfWeek(),ds=startOfDay();
   function val(o,isCourse){
@@ -204,7 +204,7 @@ function rhStudyEditor(id){
     +(c?(c.totalHours||0):60)+'"><small class="muted">Αυτό μετράει στους «Στόχους Εξαμήνου».</small></div>'
     +'<div class="field"><label>Ημερομηνία εξέτασης</label><input id="sExam" type="date" value="'
     +(c?(c.examDate||''):'')+'"></div>'
-    +'<div class="field"><label>Χρώμα</label><input id="sColor" type="color" value="'+col+'"></div>'
+    +'<div class="field"><label>Χρώμα</label><input id="sColor" type="color" value="'+col+'" style="background:'+col+'"></div>'
     +'<div class="setting-row"><div><strong>Εμβόλιμη</strong><span class="muted">Πάει στην υποκατηγορία εμβόλιμων.</span></div>'
     +'<button type="button" id="sMk" class="switch '+(mk?'on':'')+'"></button></div>'
     +'<div class="setting-row"><div><strong>Ενεργό</strong><span class="muted">Μετράει στους στόχους και στην εφικτότητα.</span></div>'
@@ -259,7 +259,7 @@ function openFixedEditor(id){
     +(d?(d.weekly||0):7)+'"></div>'
     +'<div class="field"><label>Στόχος συχνότητας (φορές / εβδομάδα, 0 = κανένας)</label>'
     +'<input id="fTarget" type="number" min="0" max="21" step="1" value="'+(d?(d.target||0):0)+'"></div>'
-    +'<div class="field"><label>Χρώμα</label><input id="fColor" type="color" value="'+col+'"></div>'
+    +'<div class="field"><label>Χρώμα</label><input id="fColor" type="color" value="'+col+'" style="background:'+col+'"></div>'
     +'<div class="setting-row"><div><strong>Σκληρό όριο</strong><span class="muted">Μπλοκάρει την έναρξη όταν κλείσει το ημερήσιο.</span></div>'
     +'<button type="button" id="fHard" class="switch '+((d&&d.hard)?'on':'')+'"></button></div>'
     +'<div class="field"><label>Περιγραφή (προαιρετικό)</label><input id="fDesc" value="'

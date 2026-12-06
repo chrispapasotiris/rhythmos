@@ -79,6 +79,10 @@ const acts = readFileSync(path.join(jsDir, '39-activities.js'), 'utf8');
 const actCss = readFileSync(path.join(ROOT, 'ui/css/21-activities.css'), 'utf8');
 ok('activities grid view present', /function rhActSetView\(/.test(acts) && /act-grid3/.test(actCss) && /repeat\(3,minmax\(0,1fr\)\)/.test(actCss));
 ok('activities compact metrics', /\.activity \.metric\{padding:6px 8px/.test(actCss));
+ok('grid class cannot leak to other tabs', /g&&currentTab==='activities'/.test(acts));
+ok('grid minimal cards 1:1.25 + play', /aspect-ratio:1\/1\.25/.test(actCss) && /content:'▶'/.test(actCss));
+
+// 6f. hold&drag on touch + live color input + thin panel handle
 
 // 6e. desktop shell: single-document panels, no iframes, mobile path untouched
 const shell = readFileSync(path.join(jsDir, '50-desktop-shell.js'), 'utf8');
@@ -87,6 +91,12 @@ ok('desktop shell wired', idxHtml.includes('js/50-desktop-shell.js') && idxHtml.
 ok('desktop shell single-doc', !/iframe/i.test(shell) && /renderAllPanels/.test(shell) && /IS_DESKTOP/.test(shell));
 ok('desktop shell early-return on mobile', /if\(!IS_DESKTOP\)return;/.test(shell));
 ok('desktop shell drag swap + toggle', /rh_panel_order/.test(shell) && /rh_ui_mode/.test(shell) && /rhModeToggle/.test(shell));
+
+// 6f. hold&drag on touch + live color input + thin panel handle
+const gm = readFileSync(path.join(jsDir, '47-grid-minimal.js'), 'utf8');
+ok('hold-drag + color sync module', /rhGripDown\(e,card\)/.test(gm) && /input\[type=color\]/.test(gm) && idxHtml.includes('js/47-grid-minimal.js'));
+ok('thin center panel handle', /rh-bar/.test(shell) && !/⠿/.test(shell));
+
 
 // 7. fonts vendored
 ok('fonts vendored', existsSync(path.join(UI, 'fonts', 'roboto-greek-400.css')) && existsSync(path.join(UI, 'fonts', 'roboto-greek-400-normal.woff2')));
