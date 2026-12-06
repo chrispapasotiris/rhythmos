@@ -21,9 +21,9 @@ function qrSvg(text){
   var ecc='H',qr;
   try{qr=window.qrcode(0,ecc);qr.addData(text);qr.make();}
   catch(e){qr=window.qrcode(0,'M');qr.addData(text);qr.make();}
-  var n=qr.getModuleCount();
-  var cell=Math.max(4,Math.floor(360/(n+8)));
-  return qr.createSvgTag({cellSize:cell,margin:4,scalable:true});
+  var n=qr.getModuleCount(),q=4,N=n+q*2,d='',r,c;
+  for(r=0;r<n;r++)for(c=0;c<n;c++)if(qr.isDark(r,c))d+='M'+(c+q)+' '+(r+q)+'h1v1h-1z';
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+N+' '+N+'" width="320" height="320" shape-rendering="crispEdges" role="img" aria-label="QR pairing"><rect width="'+N+'" height="'+N+'" fill="#ffffff"/><path d="'+d+'" fill="#0b0d12"/></svg>';
 }
 function hostView(){
   var body=el('syBody');
@@ -137,6 +137,20 @@ function rolesView(){
   el('syHost').onclick=hostView;
   el('syScan').onclick=scanView;
 }
+function place(){
+  if(!root)return;
+  var card=root.querySelector('.sy-card'),b=document.getElementById('syncBtn');
+  var vw=window.innerWidth,vh=window.innerHeight,w=Math.min(380,vw-24);
+  var r=b?b.getBoundingClientRect():{left:vw-52,right:vw-12,bottom:56};
+  var right=Math.max(12+w,Math.min(vw-12,r.right)),left=right-w;
+  var top=Math.max(12,Math.min(r.bottom+10,vh-96));
+  card.style.left=left+'px';card.style.top=top+'px';card.style.width=w+'px';
+  var body=card.querySelector('#syBody');
+  if(body)body.style.maxHeight=Math.max(140,vh-top-70)+'px';
+  var cx=(r.left+r.right)/2-left;
+  card.style.setProperty('--sy-caret',Math.max(20,Math.min(w-20,cx))+'px');
+}
+window.addEventListener('resize',function(){if(root&&root.style.display==='block')place();});
 function open(){
   if(!root){
     root=document.createElement('div');root.id='syRoot';root.className='sy-overlay';
@@ -147,7 +161,7 @@ function open(){
     document.addEventListener('keydown',function(e){if(e.key==='Escape'&&root.style.display==='block')close();});
   }
   root.style.display='block';
-  rolesView();
+  rolesView();place();
 }
 window.openSyncPanel=open;
 /* εικονίδιο sync στο header, πριν το γρανάζι — σε ΟΛΕΣ τις πλατφόρμες */

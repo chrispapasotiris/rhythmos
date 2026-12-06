@@ -167,6 +167,8 @@ ok('commitEdit restored (Τέλος/back/X alive)', /function commitEdit\(\)/.te
 ok('crop shows corners AND edges, thin handles', /h\.style.display='';\}\);/.test(scanner) && /width:16px;height:16px/.test(readFileSync(path.join(UI,'css','23-tools.css'),'utf8')) && /width:26px;height:7px/.test(readFileSync(path.join(UI,'css','23-tools.css'),'utf8')));
 ok('grid icon-like: no info, bare play', /\.act-grid3 \.metrics,/.test(actCss) && /content:'▶';font-size:1\.6rem/.test(actCss));
 ok('list thin bar handle + shorter metrics', /\.card\.activity \.rh-grip\{position:absolute/.test(actCss) && /padding:4px 7px;gap:2px/.test(actCss));
+ok('sync popover opaque sheet + anchored under button', /\.sy-card\{position:absolute;background:var\(--sheet-bg\)/.test(readFileSync(path.join(UI,'css','25-sync-pdf.css'),'utf8')) && /function place\(\)/.test(sy) && /syncBtn/.test(sy));
+ok('QR svg explicit size + quiet zone', /viewBox="0 0 '\+N/.test(sy) && /width="320" height="320"/.test(sy) && /q=4/.test(sy));
 ok('rust: IDENTICAL uppercase + RFC1918 peer filter', /IDENTICAL/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')) && /non-local-peer/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')));
 ok('release order sbom-prune-sums-attest-publish-postcheck', rel.indexOf('Merged SBOM') < rel.indexOf('Prune non-publishable') && rel.indexOf('Prune non-publishable') < rel.indexOf('Sign manifests') && rel.indexOf('Sign manifests') < rel.indexOf('Attest build provenance') && rel.indexOf('Attest build provenance') < rel.indexOf('Publish release') && rel.indexOf('Publish release') < rel.indexOf('Post-publish'));
 
