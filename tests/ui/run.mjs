@@ -142,7 +142,7 @@ for (const v of ['jsqr-1.4.0.js','qrcode-generator-1.4.4.js','pdf-lib-1.17.1.min
 ok('vendor licenses recorded', /Apache-2.0/.test(readFileSync(path.join(UI,'vendor','LICENSES.md'),'utf8')));
 const sy = readFileSync(path.join(jsDir, '49-sync-ui.js'), 'utf8');
 const pd = readFileSync(path.join(jsDir, '51-pdf-tools.js'), 'utf8');
-ok('sync ui: both roles, jsQR attemptBoth, torch, photo fallback', /syHost/.test(sy) && /syScan/.test(sy) && /attemptBoth/.test(sy) && /torch/.test(sy) && /syFile/.test(sy));
+ok('sync ui: both roles, jsQR attemptBoth, icon torch (photo fallback removed by owner)', /syHost/.test(sy) && /syScan/.test(sy) && /attemptBoth/.test(sy) && /syTorch/.test(sy) && !/syPhoto/.test(sy));
 ok('sync ui: merge on both sides + escape cleanup', /rhSync\.merge/.test(sy) && /Escape/.test(sy) && /sync_host_take/.test(sy));
 ok('pdf tools: merge + split with caps', /PDFDocument\.create/.test(pd) && /copyPages/.test(pd) && /32\*1024\*1024/.test(pd) && /MAX_PAGES=2000/.test(pd));
 ok('s2 wired in index', idxHtml.includes('vendor/jsqr-1.4.0.js') && idxHtml.includes('js/49-sync-ui.js') && idxHtml.includes('js/51-pdf-tools.js'));
@@ -175,8 +175,10 @@ ok('filter preview-only (no DB.put in setFilter)', /function setFilter\(f\)\{\nv
 ok('withGlobalTauri enabled (native bridge exists)', /"withGlobalTauri": true/.test(readFileSync(path.join(ROOT,'src-tauri','tauri.conf.json'),'utf8')));
 ok('sync invoke guarded + Orbit-like chrome', /Το sync απαιτεί native build/.test(sy) && /Συγχρονισμός/.test(sy) && /sy-banner/.test(sy) && /Κωδικός: /.test(sy) && /sy-old/.test(sy) && /Κλείσιμο/.test(sy));
 ok('no stuck placeholder text', !/Δημιουργία QR/.test(sy));
-ok('offline file transfer merge', /syExpFile/.test(sy) && /rhSync\.merge\(window\.state,obj\)/.test(sy));
+ok('offline file transfer merge', /syExpFile/.test(sy) && /rhSync\.merge\(state,obj\)/.test(sy));
 ok('client: numbered steps, cam on/off, code placeholder, sync button', /syCamStop/.test(sy) && /π\.χ\. ABCD-2345/.test(sy) && /Συγχρονισμός και των δύο συσκευών/.test(sy) && /sy-sync/.test(sy) && /sync_resolve_code/.test(sy));
+ok('state referenced as global binding, not window.state', !/window\.state/.test(sy));
+ok('client: centered code card, icon torch, no photo/foot buttons', /sy-step-col/.test(sy) && /sy-ico/.test(sy) && !/syPhoto/.test(sy) && !/syBack2/.test(sy) && !/syCloseScan/.test(sy));
 ok('role labels say what they do', /Σκάναρε QR ή βάλε κωδικό άλλης συσκευής/.test(sy) && /Δείξε QR και κωδικό επαλήθευσης σε αυτή τη συσκευή/.test(sy));
 ok('rust: UDP code discovery local-only + source binding', /DISCOVERY_PORT: u16 = 43211/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')) && /pub fn code_of/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')) && /hip != peer\.ip\(\)\.to_string\(\)/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')));
 ok('updater: size + hashed data backup + rollback restore', /pub size: Option<u64>/.test(readFileSync(path.join(ROOT,'src-tauri','src','updater.rs'),'utf8')) && /state-backup\.json/.test(readFileSync(path.join(ROOT,'src-tauri','src','updater.rs'),'utf8')) && /sudo dpkg -i/.test(readFileSync(path.join(ROOT,'src-tauri','src','updater.rs'),'utf8')));

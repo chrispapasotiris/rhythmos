@@ -44,9 +44,8 @@ function hostView(){
     +'<p class="sy-note sy-exp" id="syExp"></p>'
     +'<p class="sy-note">Ανέβασε τη φωτεινότητα στο μέγιστο και κράτα την οθόνη ανοιχτή όσο περιμένεις σκανάρισμα.</p>'
     +oldWayHTML()
-    +'<div class="sy-foot"><button type="button" class="sy-close" id="syCancel">Κλείσιμο</button></div>';
-  el('syCancel').onclick=close;wireOldWay();
-  invoke('sync_host_start',{stateJson:JSON.stringify(window.state)}).then(function(info){
+  wireOldWay();
+  invoke('sync_host_start',{stateJson:JSON.stringify(state)}).then(function(info){
     hostInfo=info;
     var q=el('syQr');q.innerHTML='';
     try{q.appendChild(qrCanvas(info.envelope,Math.max(200,q.clientWidth-20)));}
@@ -64,8 +63,8 @@ function hostView(){
       invoke('sync_host_take',{}).then(function(inc){
         if(!inc)return;
         clearInterval(pollTimer);pollTimer=0;
-        var merged=window.rhSync.merge(window.state,JSON.parse(inc));
-        window.state=merged;saveState();render();
+        var merged=window.rhSync.merge(state,JSON.parse(inc));
+        state=merged;saveState();render();
         invoke('sync_host_stop',{}).catch(function(){});hostInfo=null;
         close();toast('Συγχρονίστηκε με τη άλλη συσκευή.');
       }).catch(function(){});
@@ -82,18 +81,15 @@ function scanView(){
     +'<video id="syVideo" playsinline muted class="sy-video" style="display:none"></video>'
     +'<div class="sy-actions"><button type="button" class="btn btn-ghost" id="syCamGo">Άνοιγμα κάμερας</button>'
     +'<button type="button" class="btn btn-ghost" id="syCamStop">Διακοπή</button>'
-    +'<button type="button" class="btn btn-ghost" id="syTorch">Φακός</button>'
-    +'<button type="button" class="btn btn-ghost" id="syPhoto">Από φωτογραφία</button></div>'
+    +'<button type="button" class="btn btn-ghost sy-ico" id="syTorch" title="Φακός" aria-label="Φακός"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 2h8v4l-3 4v12h-2V10L8 6V2z"/></svg></button></div>'
     +'</div></div>'
-    +'<div class="sy-step"><span class="sy-num">2</span><div class="sy-stepbody">'
-    +'<strong>Κωδικός που δείχνει η άλλη συσκευή</strong>'
+    +'<div class="sy-step sy-step-col"><div class="sy-stephead"><span class="sy-num">2</span>'
+    +'<strong>Κωδικός που δείχνει η άλλη συσκευή</strong></div>'
     +'<input id="syCodeIn" class="sy-codein" maxlength="9" placeholder="π.χ. ABCD-2345" autocomplete="off" spellcheck="false">'
-    +'</div></div>'
+    +'</div>'
     +'<button type="button" class="sy-sync" id="syVerify" disabled>✓ Συγχρονισμός και των δύο συσκευών</button>'
     +'<p class="sy-note" id="syStat">Σκάναρε το QR ή γράψε τον κωδικό για να ξεκλειδώσει ο συγχρονισμός.</p>'
-    +'<input type="file" id="syFile" accept="image/*" style="display:none">'
     +oldWayHTML()
-    +'<div class="sy-foot"><button type="button" class="sy-close" id="syBack2">Πίσω</button><button type="button" class="sy-close" id="syCloseScan">Κλείσιμο</button></div>';
   var pendingEnv=null,codeReady=false;
   function stat(m){var s=el('syStat');if(s)s.textContent=m;}
   function camStat(m){var s=el('syCamStat');if(s)s.textContent=m;}
@@ -104,23 +100,8 @@ function scanView(){
     camStat('Κάμερα ανενεργή — QR ελήφθη ✓');
     stat('QR ελήφθη ✓ — πάτα «Συγχρονισμός και των δύο συσκευών».');ready();
   }
-  el('syBack2').onclick=function(){stopCamera();rolesView();};
-  el('syCloseScan').onclick=close;wireOldWay();
+  wireOldWay();
   el('syCamStop').onclick=function(){stopCamera();var v=el('syVideo');if(v)v.style.display='none';camStat('Κάμερα ανενεργή');};
-  el('syPhoto').onclick=function(){el('syFile').click();};
-  el('syFile').onchange=function(){
-    var f=this.files&&this.files[0];this.value='';if(!f)return;
-    var img=new Image();
-    img.onload=function(){
-      var cv=document.createElement('canvas');cv.width=img.width;cv.height=img.height;
-      var cx=cv.getContext('2d');cx.drawImage(img,0,0);
-      var d=cx.getImageData(0,0,cv.width,cv.height);
-      var r=window.jsQR(d.data,cv.width,cv.height,{inversionAttempts:'attemptBoth'});
-      URL.revokeObjectURL(img.src);
-      if(r&&r.data)capturedQR(r.data);else stat('Δεν βρέθηκε QR στη φωτογραφία.');
-    };
-    img.src=URL.createObjectURL(f);
-  };
   el('syTorch').onclick=function(){
     if(!stream)return;
     var tr=stream.getVideoTracks()[0];
@@ -182,11 +163,11 @@ function gotEnvelope(text){
   stopCamera();
   var body=el('syBody');
   body.innerHTML='<p class="sy-note">Σύνδεση με '+env.h+'…</p>';
-  window.rhSync.push(text,JSON.stringify(window.state)).then(function(respTxt){
+  window.rhSync.push(text,JSON.stringify(state)).then(function(respTxt){
     var resp=JSON.parse(respTxt);
     if(resp.IDENTICAL){close();toast('Οι δύο συσκευές έχουν ήδη ίδια δεδομένα.');return;}
-    var merged=window.rhSync.merge(window.state,resp.state);
-    window.state=merged;saveState();render();
+    var merged=window.rhSync.merge(state,resp.state);
+    state=merged;saveState();render();
     close();toast('Συγχρονίστηκε με τη άλλη συσκευή.');
   }).catch(function(e){
     body.innerHTML='<p class="sy-err">'+String(e&&e.message||e)+'</p><p class="sy-note">Αν οι συσκευές δεν βλέπονται μεταξύ τους (AP/client isolation σε router ή hotel Wi‑Fi), δοκίμασε hotspot χωρίς router. Αν μπλοκάρει firewall, άλλαξε ρόλο.</p><div class="sy-actions"><button type="button" class="btn btn-ghost" id="syBack4">Πίσω</button></div>';
@@ -206,7 +187,7 @@ function oldWayHTML(){
 function wireOldWay(){
   var ex=el('syExpFile'),im=el('syImpFile'),inp=el('syImpInput');
   if(ex)ex.onclick=function(){
-    var blob=new Blob([JSON.stringify(window.state)],{type:'application/json'});
+    var blob=new Blob([JSON.stringify(state)],{type:'application/json'});
     var a=document.createElement('a');a.href=URL.createObjectURL(blob);
     a.download='rhythmos-sync-'+new Date().toISOString().slice(0,10)+'.json';
     document.body.appendChild(a);a.click();a.remove();
@@ -222,7 +203,7 @@ function wireOldWay(){
         try{
           var obj=JSON.parse(String(rd2.result));
           if(!obj||typeof obj!=='object')throw new Error('μη έγκυρο αρχείο');
-          window.state=window.rhSync.merge(window.state,obj);
+          state=window.rhSync.merge(state,obj);
           saveState();render();
           toast('Το αρχείο συγχωνεύτηκε (νεότερο κερδίζει).');
         }catch(e){toast('Αποτυχία εισαγωγής: '+String(e&&e.message||e));}
@@ -241,10 +222,9 @@ function rolesView(){
     +'<button type="button" class="sy-go sy-go-ghost" id="syHost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>Δείξε QR και κωδικό επαλήθευσης σε αυτή τη συσκευή</button>'
     +'</div>'
     +oldWayHTML()
-    +'<div class="sy-foot"><button type="button" class="sy-close" id="syCloseRoles">Κλείσιμο</button></div>';
   el('syHost').onclick=hostView;
   el('syScan').onclick=scanView;
-  el('syCloseRoles').onclick=close;wireOldWay();
+  wireOldWay();
 }
 function place(){
   if(!root)return;

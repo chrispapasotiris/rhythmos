@@ -31,6 +31,10 @@
 .sy-step{display:flex;gap:10px;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--soft);margin:10px 0}
 .sy-num{flex:0 0 auto;width:22px;height:22px;border-radius:50%;background:var(--primary);color:#fff;font:700 .75rem system-ui,sans-serif;display:grid;place-items:center}
 .sy-stepbody{flex:1;min-width:0}
+.sy-step-col{flex-direction:column;gap:8px}
+.sy-stephead{display:flex;gap:10px;align-items:center}
+.sy-ico{width:36px;height:36px;padding:0;display:grid;place-items:center;border-radius:10px}
+.sy-ico svg{width:16px;height:16px}
 .sy-stepbody strong{font-size:.88rem}
 .sy-sync{width:100%;padding:12px;border-radius:12px;border:0;background:linear-gradient(135deg,var(--primary),var(--primary2));color:#fff;font:700 .85rem system-ui,sans-serif;cursor:pointer;margin:6px 0}
 .sy-sync:disabled{opacity:.55;cursor:not-allowed}
