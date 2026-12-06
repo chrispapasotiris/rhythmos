@@ -26,28 +26,27 @@ if not app.is_dir():
 (app / "release.keystore").write_bytes(base64.b64decode(ks))
 g = app / "build.gradle.kts"
 t = g.read_text(encoding="utf-8")
-if "releaseKeystore" not in t:
-    block = (
-        '\n    signingConfigs {\n'
-        '        create("releaseKeystore") {\n'
-        '            storeFile = file("release.keystore")\n'
-        '            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")\n'
-        '            keyAlias = System.getenv("ANDROID_KEY_ALIAS")\n'
-        '            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")\n'
-        '        }\n'
-        '    }\n'
-    )
-    if "android {" not in t:
-        sys.exit("android-signing: unexpected gradle layout")
-    t = t.replace("android {", "android {" + block, 1)
-    pat = re.compile(r'(buildTypes\s*\{\s*(?:getByName\("release"\)|release)\s*\{)')
-    t, n = pat.subn(
-        lambda m: m.group(1)
-        + '\n            signingConfig = signingConfigs.getByName("releaseKeystore")',
-        t,
-        count=1,
-    )
-    if n != 1:
-        sys.exit("android-signing: release buildType not found")
+# Layout-independent: an applied script configures signing on whatever
+# buildTypes layout the Tauri template generates.
+(app / "signing.gradle.kts").write_text(
+    'android {\n'
+    '    signingConfigs {\n'
+    '        create("releaseKeystore") {\n'
+    '            storeFile = file("release.keystore")\n'
+    '            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")\n'
+    '            keyAlias = System.getenv("ANDROID_KEY_ALIAS")\n'
+    '            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")\n'
+    '        }\n'
+    '    }\n'
+    '    buildTypes {\n'
+    '        getByName("release") {\n'
+    '            signingConfig = signingConfigs.getByName("releaseKeystore")\n'
+    '        }\n'
+    '    }\n'
+    '}\n',
+    encoding="utf-8",
+)
+if 'apply(from = "signing.gradle.kts")' not in t:
+    t = t.rstrip() + '\n\napply(from = "signing.gradle.kts")\n'
     g.write_text(t, encoding="utf-8")
-print("android-signing: release signing injected")
+print("android-signing: release signing injected via apply(from)")

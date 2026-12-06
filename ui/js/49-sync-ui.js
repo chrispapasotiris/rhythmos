@@ -76,28 +76,37 @@ function scanView(){
   stopCamera();
   var body=el('syBody');
   body.innerHTML=bannerHTML()
+    +'<div class="sy-step"><span class="sy-num">1</span><div class="sy-stepbody">'
+    +'<strong>Σκάναρε το QR της άλλης συσκευής</strong>'
+    +'<p class="sy-note" id="syCamStat">Κάμερα ανενεργή</p>'
     +'<video id="syVideo" playsinline muted class="sy-video" style="display:none"></video>'
-    +'<div class="sy-actions"><button type="button" class="btn btn-primary" id="syCamGo">Ενεργοποίηση κάμερας</button>'
+    +'<div class="sy-actions"><button type="button" class="btn btn-ghost" id="syCamGo">Άνοιγμα κάμερας</button>'
+    +'<button type="button" class="btn btn-ghost" id="syCamStop">Διακοπή</button>'
     +'<button type="button" class="btn btn-ghost" id="syTorch">Φακός</button>'
     +'<button type="button" class="btn btn-ghost" id="syPhoto">Από φωτογραφία</button></div>'
-    +'<div class="sy-codeentry"><label class="sy-note" for="syCodeIn">Ή γράψε τον προσωρινό 8ψήφιο κωδικό της άλλης οθόνης</label>'
-    +'<input id="syCodeIn" class="sy-codein" maxlength="9" placeholder="π.χ. CXX2-BD9N" autocomplete="off" spellcheck="false"></div>'
-    +'<p class="sy-note" id="syStat">Δεν έχει ληφθεί QR ή κωδικός ακόμα.</p>'
-    +'<div class="sy-actions"><button type="button" class="btn btn-primary" id="syVerify" disabled>Επαλήθευση και συγχρονισμός</button>'
-    +'<button type="button" class="btn btn-ghost" id="syBack2">Πίσω</button></div>'
+    +'</div></div>'
+    +'<div class="sy-step"><span class="sy-num">2</span><div class="sy-stepbody">'
+    +'<strong>Κωδικός που δείχνει η άλλη συσκευή</strong>'
+    +'<input id="syCodeIn" class="sy-codein" maxlength="9" placeholder="π.χ. ABCD-2345" autocomplete="off" spellcheck="false">'
+    +'</div></div>'
+    +'<button type="button" class="sy-sync" id="syVerify" disabled>✓ Συγχρονισμός και των δύο συσκευών</button>'
+    +'<p class="sy-note" id="syStat">Σκάναρε το QR ή γράψε τον κωδικό για να ξεκλειδώσει ο συγχρονισμός.</p>'
     +'<input type="file" id="syFile" accept="image/*" style="display:none">'
     +oldWayHTML()
-    +'<div class="sy-foot"><button type="button" class="sy-close" id="syCloseScan">Κλείσιμο</button></div>';
+    +'<div class="sy-foot"><button type="button" class="sy-close" id="syBack2">Πίσω</button><button type="button" class="sy-close" id="syCloseScan">Κλείσιμο</button></div>';
   var pendingEnv=null,codeReady=false;
   function stat(m){var s=el('syStat');if(s)s.textContent=m;}
+  function camStat(m){var s=el('syCamStat');if(s)s.textContent=m;}
   function ready(){var b=el('syVerify');if(b)b.disabled=!(pendingEnv||codeReady);}
   function capturedQR(env){
     pendingEnv=env;codeReady=false;stopCamera();
     var v=el('syVideo');if(v)v.style.display='none';
-    stat('QR ελήφθη ✓ — πάτα «Επαλήθευση και συγχρονισμός».');ready();
+    camStat('Κάμερα ανενεργή — QR ελήφθη ✓');
+    stat('QR ελήφθη ✓ — πάτα «Συγχρονισμός και των δύο συσκευών».');ready();
   }
   el('syBack2').onclick=function(){stopCamera();rolesView();};
   el('syCloseScan').onclick=close;wireOldWay();
+  el('syCamStop').onclick=function(){stopCamera();var v=el('syVideo');if(v)v.style.display='none';camStat('Κάμερα ανενεργή');};
   el('syPhoto').onclick=function(){el('syFile').click();};
   el('syFile').onchange=function(){
     var f=this.files&&this.files[0];this.value='';if(!f)return;
@@ -121,8 +130,8 @@ function scanView(){
     var v=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);
     this.value=v.length>4?v.slice(0,4)+'-'+v.slice(4):v;
     codeReady=v.length===8;
-    if(codeReady){pendingEnv=null;stat('Κωδικός έτοιμος ✓ — πάτα «Επαλήθευση και συγχρονισμός».');}
-    else if(!pendingEnv)stat('Δεν έχει ληφθεί QR ή κωδικός ακόμα.');
+    if(codeReady){pendingEnv=null;stat('Κωδικός έτοιμος ✓ — πάτα «Συγχρονισμός και των δύο συσκευών».');}
+    else if(!pendingEnv)stat('Σκάναρε το QR ή γράψε τον κωδικό για να ξεκλειδώσει ο συγχρονισμός.');
     ready();
   };
   /* Η κάμερα ανοίγει ΜΟΝΟ μετά από ρητή ενέργεια χρήστη → το OS ρωτά άδεια */
@@ -134,7 +143,7 @@ function scanView(){
         tr0.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(function(){});
       });
       var v=el('syVideo');v.style.display='block';v.srcObject=s;v.play();
-      stat('Στόχευσε το QR της άλλης οθόνης (~30–90 εκ.).');
+      camStat('Κάμερα ενεργή — στόχευσε το QR (~30–90 εκ.).');
       var cv=document.createElement('canvas');
       var loop=function(ts){
         raf=requestAnimationFrame(loop);
@@ -149,6 +158,7 @@ function scanView(){
       };
       raf=requestAnimationFrame(loop);
     }).catch(function(){
+      camStat('Κάμερα ανενεργή — δεν δόθηκε άδεια.');
       stat('Δεν δόθηκε πρόσβαση στην κάμερα. Γράψε τον κωδικό της άλλης οθόνης ή σκάναρε από φωτογραφία.');
     });
   };
@@ -227,8 +237,8 @@ function rolesView(){
   if(hostInfo){invoke('sync_host_stop',{}).catch(function(){});hostInfo=null;}
   el('syBody').innerHTML=bannerHTML()
     +'<div class="sy-rolesrow">'
-    +'<button type="button" class="sy-go sy-go-primary" id="syScan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/></svg>Σκάναρε QR άλλης συσκευής</button>'
-    +'<button type="button" class="sy-go sy-go-ghost" id="syHost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>Δείξε QR σε αυτή τη συσκευή</button>'
+    +'<button type="button" class="sy-go sy-go-primary" id="syScan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/></svg>Σκάναρε QR ή βάλε κωδικό άλλης συσκευής</button>'
+    +'<button type="button" class="sy-go sy-go-ghost" id="syHost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>Δείξε QR και κωδικό επαλήθευσης σε αυτή τη συσκευή</button>'
     +'</div>'
     +oldWayHTML()
     +'<div class="sy-foot"><button type="button" class="sy-close" id="syCloseRoles">Κλείσιμο</button></div>';
