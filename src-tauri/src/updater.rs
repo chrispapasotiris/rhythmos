@@ -30,17 +30,17 @@ const PUB_KEY_B64: &str = include_str!("../keys/updater.pub");
 /// Set OWNER to your real account before the first release; until then every
 /// update check fails closed with a clear message. One manifest per platform.
 #[cfg(target_os = "linux")]
-const MANIFEST_FILE: &str = "latest-linux.json";
+const MANIFEST_URL: &str =
+    "https://github.com/chrispapasotiris/rhythmos/releases/latest/download/latest-linux.json";
 #[cfg(target_os = "windows")]
-const MANIFEST_FILE: &str = "latest-windows.json";
+const MANIFEST_URL: &str =
+    "https://github.com/chrispapasotiris/rhythmos/releases/latest/download/latest-windows.json";
 #[cfg(target_os = "android")]
-const MANIFEST_FILE: &str = "latest-android.json";
+const MANIFEST_URL: &str =
+    "https://github.com/chrispapasotiris/rhythmos/releases/latest/download/latest-android.json";
 #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "android")))]
-const MANIFEST_FILE: &str = "latest.json";
-const MANIFEST_URL: &str = concat!(
-    "https://github.com/chrispapasotiris/rhythmos/releases/latest/download/",
-    MANIFEST_FILE
-);
+const MANIFEST_URL: &str =
+    "https://github.com/chrispapasotiris/rhythmos/releases/latest/download/latest.json";
 
 const ALLOWED_HOSTS: [&str; 3] = [
     "github.com",
