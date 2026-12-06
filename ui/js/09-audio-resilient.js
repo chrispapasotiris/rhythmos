@@ -433,7 +433,28 @@ audPlayTrack=function(catId,tr,preserveTime){
     return;
   }
 
-  audStartUrl(tr.url,tr,catId,prevTime);
+  /* FIX(crash): ποτέ απευθείας AUD_EL.src σε URL του app protocol — το
+     WebKitGTK media pipeline σκάει σε ανύπαρκτο/μη υποστηριζόμενο asset.
+     Φόρτωση μέσω fetch->blob (ίδια διαδρομή με τους θορύβους)· αν λείπει
+     το αρχείο, φιλικό μήνυμα αντί για crash. */
+  fetch(tr.url).then(function(r){
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    return r.blob();
+  }).then(function(b){
+    if(state.audio.curTrack!==tr.id || state.audio.curCat!==catId)return;
+    var u;
+    try{u=URL.createObjectURL(b);}catch(e){
+      a.playing=false;saveState();audInject();
+      showToast('Αποτυχία φόρτωσης ήχου.');
+      return;
+    }
+    audCurrentObjectURL=u;
+    audStartUrl(u,tr,catId,prevTime);
+  }).catch(function(e){
+    if(state.audio.curTrack!==tr.id || state.audio.curCat!==catId)return;
+    a.playing=false;saveState();audInject();
+    showToast('Το «'+tr.name+'» δεν βρέθηκε ('+(e&&e.message?e.message:'σφάλμα')+'). Πρόσθεσε αρχείο από τη συσκευή ή έλεγξε τον φάκελο ui/audio/.');
+  });
 };
 
 var _atM5=audToggle;
