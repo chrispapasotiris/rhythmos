@@ -149,6 +149,13 @@ ok('s2 wired in index', idxHtml.includes('vendor/jsqr-1.4.0.js') && idxHtml.incl
 ok('rust host receives peer state', /sync_host_take/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')));
 ok('toggle hidden inside tools', /rh-in-tool/.test(shell) && /TOOL_ROOTS/.test(shell));
 ok('crop and quad are separate modes', /scModeCrop/.test(scanner) && /scModeQuad/.test(scanner) && /cropMode==='quad'\?'':'none'/.test(scanner) && /cropMode==='crop'\?'':'none'/.test(scanner));
+ok('side-panel main queries scoped', /\\bmain\\b/.test(shell) && /rhBody_'\+ctx/.test(shell));
+const up = readFileSync(path.join(jsDir, '52-update-ui.js'), 'utf8');
+const upRs = readFileSync(path.join(ROOT, 'src-tauri', 'src', 'updater.rs'), 'utf8');
+ok('update UI: consent + progress + cancel + rollback', /set_internet_consent/.test(up) && /update-progress/.test(up) && /cancel_update/.test(up) && /rollback_update/.test(up));
+ok('updater: consent fail-closed + digest cross-check + part rename', /unwrap_or\(false\)/.test(upRs) && /cross_check_digest/.test(upRs) && /with_extension\("part"\)/.test(upRs) && /api.github.com/.test(upRs));
+const rel = readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
+ok('release order sbom-prune-sums-attest-publish-postcheck', rel.indexOf('Merged SBOM') < rel.indexOf('Prune non-publishable') && rel.indexOf('Prune non-publishable') < rel.indexOf('Sign manifests') && rel.indexOf('Sign manifests') < rel.indexOf('Attest build provenance') && rel.indexOf('Attest build provenance') < rel.indexOf('Publish release') && rel.indexOf('Publish release') < rel.indexOf('Post-publish'));
 
 
 // 7. fonts vendored

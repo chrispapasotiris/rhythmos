@@ -19,7 +19,9 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::io::Write;
 use std::path::PathBuf;
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+use tauri::{Emitter, Manager};
 
 /// Public half of the update signing key. The PRIVATE half never lives in any
 /// repo: it stays in CI secrets of the private dev repo (or offline).
@@ -42,14 +44,133 @@ const MANIFEST_URL: &str =
 const MANIFEST_URL: &str =
     "https://github.com/chrispapasotiris/rhythmos/releases/latest/download/latest.json";
 
-const ALLOWED_HOSTS: [&str; 3] = [
+const ALLOWED_HOSTS: [&str; 4] = [
     "github.com",
+    "api.github.com",
     "objects.githubusercontent.com",
     "release-assets.githubusercontent.com",
 ];
 const MAX_MANIFEST_BYTES: u64 = 64 * 1024;
 const MAX_ARTIFACT_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_REDIRECTS: usize = 4;
+
+static CANCEL: AtomicBool = AtomicBool::new(false);
+
+fn consent_path(app: &tauri::AppHandle) -> Result<PathBuf, UpdateError> {
+    app.path()
+        .app_data_dir()
+        .map_err(|e| UpdateError::Other(e.to_string()))
+        .map(|d| d.join("internet-consent"))
+}
+fn consent_allowed(app: &tauri::AppHandle) -> bool {
+    consent_path(app)
+        .ok()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .map(|s| s.trim() == "1")
+        .unwrap_or(false) // default OFF, fail-closed
+}
+#[tauri::command]
+pub fn set_internet_consent(app: tauri::AppHandle, allowed: bool) -> Result<(), String> {
+    let p = consent_path(&app).map_err(String::from)?;
+    if let Some(dir) = p.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    std::fs::write(p, if allowed { "1" } else { "0" }).map_err(|e| e.to_string())
+}
+#[tauri::command]
+pub fn get_internet_consent(app: tauri::AppHandle) -> Result<bool, String> {
+    Ok(consent_allowed(&app))
+}
+#[tauri::command]
+pub fn cancel_update() {
+    CANCEL.store(true, Ordering::Relaxed);
+}
+#[tauri::command]
+pub fn rollback_info(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    let d = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let p = d.join("update-staging").join("previous").join("VERSION");
+    Ok(std::fs::read_to_string(p)
+        .ok()
+        .map(|s| s.trim().to_string()))
+}
+#[tauri::command]
+pub fn rollback_update(app: tauri::AppHandle) -> Result<InstallResult, String> {
+    let d = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let prev = d.join("update-staging").join("previous");
+    std::fs::read_to_string(prev.join("VERSION"))
+        .map_err(|_| "Δεν υπάρχει αποθηκευμένη προηγούμενη έκδοση.".to_string())?;
+    let fname = std::fs::read_dir(&prev)
+        .map_err(|e| e.to_string())?
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .find(|n| n != "VERSION")
+        .ok_or_else(|| "Δεν υπάρχει αποθηκευμένο προηγούμενο installer.".to_string())?;
+    handoff(&prev.join(fname)).map_err(String::from)
+}
+
+async fn cross_check_digest(
+    cli: &reqwest::Client,
+    fname: &str,
+    sha: &str,
+) -> Result<(), UpdateError> {
+    let url = "https://api.github.com/repos/chrispapasotiris/rhythmos/releases/latest";
+    host_allowed(url)?;
+    let resp = cli
+        .get(url)
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .await
+        .map_err(|e| UpdateError::Step {
+            step: "api".into(),
+            url: url.into(),
+            detail: e.to_string(),
+        })?;
+    let st = resp.status();
+    if st.as_u16() == 403 || st.as_u16() == 429 {
+        return Err(UpdateError::Step {
+            step: "api-rate-limit".into(),
+            url: url.into(),
+            detail: "GitHub API rate limit — δοκίμασε αργότερα".into(),
+        });
+    }
+    if !st.is_success() {
+        return Err(UpdateError::Step {
+            step: "api".into(),
+            url: url.into(),
+            detail: format!("HTTP {st}"),
+        });
+    }
+    let v: serde_json::Value = resp
+        .json()
+        .await
+        .map_err(|e| UpdateError::Other(e.to_string()))?;
+    let assets = v["assets"]
+        .as_array()
+        .ok_or_else(|| UpdateError::Other("no assets".into()))?;
+    let a = assets
+        .iter()
+        .find(|a| a["name"].as_str() == Some(fname))
+        .ok_or_else(|| UpdateError::Step {
+            step: "asset-missing".into(),
+            url: url.into(),
+            detail: fname.into(),
+        })?;
+    if a["state"].as_str() != Some("uploaded") {
+        return Err(UpdateError::Step {
+            step: "asset-state".into(),
+            url: url.into(),
+            detail: "not uploaded".into(),
+        });
+    }
+    let dig = a["digest"].as_str().unwrap_or("");
+    if dig != format!("sha256:{}", sha.to_lowercase()) {
+        return Err(UpdateError::BadChecksum {
+            expected: sha.to_string(),
+            got: dig.to_string(),
+        });
+    }
+    Ok(())
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum UpdateError {
@@ -58,7 +179,11 @@ pub enum UpdateError {
     #[error("public key invalid or placeholder: {0}")]
     BadKey(String),
     #[error("step={step} url={url}: {detail}")]
-    Step { step: String, url: String, detail: String },
+    Step {
+        step: String,
+        url: String,
+        detail: String,
+    },
     #[error("signature verification FAILED for manifest (aborting, no bypass)")]
     BadSignature,
     #[error("checksum MISMATCH: expected {expected}, got {got} (aborting, no bypass)")]
@@ -169,19 +294,35 @@ async fn fetch_manifest() -> Result<Manifest, UpdateError> {
         .get(MANIFEST_URL)
         .send()
         .await
-        .map_err(|e| UpdateError::Step { step: "fetch-manifest".into(), url: MANIFEST_URL.into(), detail: e.to_string() })?;
+        .map_err(|e| UpdateError::Step {
+            step: "fetch-manifest".into(),
+            url: MANIFEST_URL.into(),
+            detail: e.to_string(),
+        })?;
     if !resp.status().is_success() {
-        return Err(UpdateError::Step { step: "fetch-manifest".into(), url: MANIFEST_URL.into(), detail: format!("HTTP {}", resp.status()) });
+        return Err(UpdateError::Step {
+            step: "fetch-manifest".into(),
+            url: MANIFEST_URL.into(),
+            detail: format!("HTTP {}", resp.status()),
+        });
     }
-    let bytes = resp
-        .bytes()
-        .await
-        .map_err(|e| UpdateError::Step { step: "read-manifest".into(), url: MANIFEST_URL.into(), detail: e.to_string() })?;
+    let bytes = resp.bytes().await.map_err(|e| UpdateError::Step {
+        step: "read-manifest".into(),
+        url: MANIFEST_URL.into(),
+        detail: e.to_string(),
+    })?;
     if bytes.len() as u64 > MAX_MANIFEST_BYTES {
-        return Err(UpdateError::Step { step: "read-manifest".into(), url: MANIFEST_URL.into(), detail: "manifest exceeds size cap".into() });
+        return Err(UpdateError::Step {
+            step: "read-manifest".into(),
+            url: MANIFEST_URL.into(),
+            detail: "manifest exceeds size cap".into(),
+        });
     }
-    let m: Manifest = serde_json::from_slice(&bytes)
-        .map_err(|e| UpdateError::Step { step: "parse-manifest".into(), url: MANIFEST_URL.into(), detail: e.to_string() })?;
+    let m: Manifest = serde_json::from_slice(&bytes).map_err(|e| UpdateError::Step {
+        step: "parse-manifest".into(),
+        url: MANIFEST_URL.into(),
+        detail: e.to_string(),
+    })?;
     verify_manifest(&m)?; // signature BEFORE trusting any field
     Ok(m)
 }
@@ -191,25 +332,43 @@ fn running_version() -> Version {
 }
 
 fn anti_downgrade(remote: &str) -> Result<Version, UpdateError> {
-    let r = Version::parse(remote).map_err(|e| UpdateError::Other(format!("remote version not semver: {e}")))?;
+    let r = Version::parse(remote)
+        .map_err(|e| UpdateError::Other(format!("remote version not semver: {e}")))?;
     let cur = running_version();
     if r <= cur {
-        return Err(UpdateError::Downgrade { remote: r.to_string(), running: cur.to_string() });
+        return Err(UpdateError::Downgrade {
+            remote: r.to_string(),
+            running: cur.to_string(),
+        });
     }
     Ok(r)
 }
 
 #[tauri::command]
-pub async fn check_update() -> Result<UpdateInfo, String> {
+pub async fn check_update(app: tauri::AppHandle) -> Result<UpdateInfo, String> {
+    if !consent_allowed(&app) {
+        return Err(
+            "Δεν επιτρέπεται η χρήση internet για ενημερώσεις. Άναψε το toggle στις ενημερώσεις."
+                .into(),
+        );
+    }
     let m = fetch_manifest().await.map_err(String::from)?;
     let newer = match anti_downgrade(&m.version) {
         Ok(v) => v,
         Err(UpdateError::Downgrade { .. }) => {
-            return Ok(UpdateInfo { available: false, version: m.version, notes: m.notes });
+            return Ok(UpdateInfo {
+                available: false,
+                version: m.version,
+                notes: m.notes,
+            });
         }
         Err(e) => return Err(e.into()),
     };
-    Ok(UpdateInfo { available: true, version: newer.to_string(), notes: m.notes })
+    Ok(UpdateInfo {
+        available: true,
+        version: newer.to_string(),
+        notes: m.notes,
+    })
 }
 
 #[tauri::command]
@@ -218,12 +377,20 @@ pub async fn install_update(app: tauri::AppHandle) -> Result<InstallResult, Stri
 }
 
 async fn install_update_inner(app: &tauri::AppHandle) -> Result<InstallResult, UpdateError> {
-    use tauri::Manager;
+    if !consent_allowed(app) {
+        return Err(UpdateError::Other(
+            "Δεν επιτρέπεται η χρήση internet για ενημερώσεις.".into(),
+        ));
+    }
+    CANCEL.store(false, Ordering::Relaxed);
     let m = fetch_manifest().await?;
     let remote = anti_downgrade(&m.version)?;
     host_allowed(&m.url)?;
 
-    let data = app.path().app_data_dir().map_err(|e| UpdateError::Other(e.to_string()))?;
+    let data = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| UpdateError::Other(e.to_string()))?;
     let staging = data.join("update-staging").join(remote.to_string());
     std::fs::create_dir_all(&staging).map_err(|e| UpdateError::Other(e.to_string()))?;
     let fname = m.url.rsplit('/').next().unwrap_or("update.bin");
@@ -231,27 +398,80 @@ async fn install_update_inner(app: &tauri::AppHandle) -> Result<InstallResult, U
 
     // stream with hard size cap
     let cli = client()?;
-    let mut resp = cli.get(&m.url).send().await.map_err(|e| UpdateError::Step { step: "fetch-artifact".into(), url: m.url.clone(), detail: e.to_string() })?;
+    let mut resp = cli
+        .get(&m.url)
+        .send()
+        .await
+        .map_err(|e| UpdateError::Step {
+            step: "fetch-artifact".into(),
+            url: m.url.clone(),
+            detail: e.to_string(),
+        })?;
     if !resp.status().is_success() {
-        return Err(UpdateError::Step { step: "fetch-artifact".into(), url: m.url.clone(), detail: format!("HTTP {}", resp.status()) });
+        return Err(UpdateError::Step {
+            step: "fetch-artifact".into(),
+            url: m.url.clone(),
+            detail: format!("HTTP {}", resp.status()),
+        });
     }
-    let mut file = std::fs::File::create(&dest).map_err(|e| UpdateError::Other(e.to_string()))?;
+    cross_check_digest(&cli, fname, &m.sha256).await?;
+    let total_expected = resp.content_length();
+    let part = dest.with_extension("part");
+    let mut file = std::fs::File::create(&part).map_err(|e| UpdateError::Other(e.to_string()))?;
     let mut hasher = Sha256::new();
     let mut total: u64 = 0;
-    while let Some(chunk) = resp.chunk().await.map_err(|e| UpdateError::Step { step: "read-artifact".into(), url: m.url.clone(), detail: e.to_string() })? {
+    let start = Instant::now();
+    let mut last_emit = Instant::now();
+    while let Some(chunk) = resp.chunk().await.map_err(|e| UpdateError::Step {
+        step: "read-artifact".into(),
+        url: m.url.clone(),
+        detail: e.to_string(),
+    })? {
+        if CANCEL.load(Ordering::Relaxed) {
+            let _ = std::fs::remove_file(&part);
+            return Err(UpdateError::Step {
+                step: "cancelled".into(),
+                url: m.url.clone(),
+                detail: "Ακυρώθηκε από τον χρήστη".into(),
+            });
+        }
         total += chunk.len() as u64;
         if total > MAX_ARTIFACT_BYTES {
-            let _ = std::fs::remove_file(&dest);
-            return Err(UpdateError::Step { step: "read-artifact".into(), url: m.url.clone(), detail: "artifact exceeds size cap".into() });
+            let _ = std::fs::remove_file(&part);
+            return Err(UpdateError::Step {
+                step: "read-artifact".into(),
+                url: m.url.clone(),
+                detail: "artifact exceeds size cap".into(),
+            });
         }
         hasher.update(&chunk);
-        file.write_all(&chunk).map_err(|e| UpdateError::Other(e.to_string()))?;
+        file.write_all(&chunk)
+            .map_err(|e| UpdateError::Other(e.to_string()))?;
+        if last_emit.elapsed() > Duration::from_millis(250) {
+            let secs = start.elapsed().as_secs_f64().max(0.001);
+            let speed = total as f64 / secs;
+            let eta = total_expected.map(|t| {
+                if speed > 0.0 {
+                    (t.saturating_sub(total)) as f64 / speed
+                } else {
+                    0.0
+                }
+            });
+            let _ = app.emit("update-progress", serde_json::json!({"received": total, "total": total_expected, "speed": speed, "eta": eta}));
+            last_emit = Instant::now();
+        }
     }
-    file.sync_all().map_err(|e| UpdateError::Other(e.to_string()))?;
+    file.sync_all()
+        .map_err(|e| UpdateError::Other(e.to_string()))?;
+    drop(file);
+    std::fs::rename(&part, &dest).map_err(|e| UpdateError::Other(e.to_string()))?;
     let got = hex::encode(hasher.finalize());
     if got != m.sha256.to_lowercase() {
         let _ = std::fs::remove_file(&dest);
-        return Err(UpdateError::BadChecksum { expected: m.sha256.clone(), got });
+        return Err(UpdateError::BadChecksum {
+            expected: m.sha256.clone(),
+            got,
+        });
     }
 
     // Verified. Keep the previous verified artifact for rollback, then hand off.
@@ -277,8 +497,17 @@ fn handoff(dest: &std::path::Path) -> Result<InstallResult, UpdateError> {
         std::process::Command::new(dest)
             .arg("/PASSIVE")
             .spawn()
-            .map_err(|e| UpdateError::Step { step: "spawn-installer".into(), url: p.clone(), detail: e.to_string() })?;
-        return Ok(InstallResult { message: "Η εγκατάσταση ξεκίνησε. Η εφαρμογή θα κλείσει και θα ανοίξει ξανά ενημερωμένη.".into(), staged_path: p });
+            .map_err(|e| UpdateError::Step {
+                step: "spawn-installer".into(),
+                url: p.clone(),
+                detail: e.to_string(),
+            })?;
+        return Ok(InstallResult {
+            message:
+                "Η εγκατάσταση ξεκίνησε. Η εφαρμογή θα κλείσει και θα ανοίξει ξανά ενημερωμένη."
+                    .into(),
+            staged_path: p,
+        });
     }
     #[cfg(target_os = "linux")]
     {
@@ -304,12 +533,20 @@ fn handoff(dest: &std::path::Path) -> Result<InstallResult, UpdateError> {
         // APK install goes through the system package installer (user confirms).
         // Wired via the Android side; until verified on a real device we fail
         // closed with the verified artifact left staged.
-        return Err(UpdateError::Step { step: "android-handoff".into(), url: p, detail: "device install handoff not yet verified on hardware; artifact staged and verified".into() });
+        return Err(UpdateError::Step {
+            step: "android-handoff".into(),
+            url: p,
+            detail:
+                "device install handoff not yet verified on hardware; artifact staged and verified"
+                    .into(),
+        });
     }
     #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "android")))]
     {
         let _ = dest;
-        Err(UpdateError::Other("unsupported platform for install handoff".into()))
+        Err(UpdateError::Other(
+            "unsupported platform for install handoff".into(),
+        ))
     }
 }
 
@@ -322,7 +559,8 @@ mod tests {
         let mut m = Manifest {
             version: "99.0.0".into(),
             notes: "test".into(),
-            url: "https://github.com/chrispapasotiris/rhythmos/releases/download/v99/rhythmos.deb".into(),
+            url: "https://github.com/chrispapasotiris/rhythmos/releases/download/v99/rhythmos.deb"
+                .into(),
             sha256: "0".repeat(64),
             signature: String::new(),
         };
@@ -333,7 +571,13 @@ mod tests {
 
     #[test]
     fn payload_is_stable() {
-        let m = Manifest { version: "1.2.3".into(), notes: String::new(), url: "u".into(), sha256: "s".into(), signature: String::new() };
+        let m = Manifest {
+            version: "1.2.3".into(),
+            notes: String::new(),
+            url: "u".into(),
+            sha256: "s".into(),
+            signature: String::new(),
+        };
         assert_eq!(signed_payload(&m), b"rhythmos-update-v1\n1.2.3\nu\ns");
     }
 
@@ -344,22 +588,34 @@ mod tests {
         // signature made over original payload; tamper a field afterwards
         m.sha256 = "f".repeat(64);
         let vk = key.verifying_key();
-        let sig_bytes = base64::engine::general_purpose::STANDARD.decode(&m.signature).unwrap();
+        let sig_bytes = base64::engine::general_purpose::STANDARD
+            .decode(&m.signature)
+            .unwrap();
         let sig = Signature::from_slice(&sig_bytes).unwrap();
         assert!(vk.verify_strict(&signed_payload(&m), &sig).is_err());
     }
 
     #[test]
     fn downgrade_blocked() {
-        assert!(matches!(anti_downgrade("0.0.1"), Err(UpdateError::Downgrade { .. })));
-        assert!(matches!(anti_downgrade(env!("CARGO_PKG_VERSION")), Err(UpdateError::Downgrade { .. })));
+        assert!(matches!(
+            anti_downgrade("0.0.1"),
+            Err(UpdateError::Downgrade { .. })
+        ));
+        assert!(matches!(
+            anti_downgrade(env!("CARGO_PKG_VERSION")),
+            Err(UpdateError::Downgrade { .. })
+        ));
         assert!(anti_downgrade("99.0.0").is_ok());
     }
 
     #[test]
     fn hosts_allowlisted() {
-        assert!(host_allowed("https://github.com/a/b/releases/latest/download/latest.json").is_ok());
+        assert!(
+            host_allowed("https://github.com/a/b/releases/latest/download/latest.json").is_ok()
+        );
         assert!(host_allowed("https://objects.githubusercontent.com/x").is_ok());
+        assert!(host_allowed("https://api.github.com/x").is_ok());
+        assert!(host_allowed("https://release-assets.githubusercontent.com/x").is_ok());
         assert!(host_allowed("https://evil.example/x").is_err());
         assert!(host_allowed("http://github.com/x").is_err()); // no plain http
     }

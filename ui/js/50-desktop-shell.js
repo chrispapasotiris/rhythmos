@@ -27,6 +27,7 @@ function panelOf(el){while(el&&el!==document.body){if(el.classList&&el.classList
 function rewrite(sel,key){return sel.replace(/#([A-Za-z][A-Za-z0-9_-]*)/g,function(m,id){return origGet(id+'__'+key)?'#'+id+'__'+key:m;});}
 function trySel(fn,sel){
   if(typeof sel!=='string'||!shellOn)return fn(sel);
+  if(ctx&&/\bmain\b/.test(sel)){var rm=fn(sel.replace(/\bmain\b/g,'#rhBody_'+ctx));if(rm&&(rm.length===undefined||rm.length))return rm;}
   if(ctx){var r=fn(rewrite(sel,ctx));if(r&&(r.length===undefined||r.length))return r;}
   if(sel.indexOf('#')>=0){for(var i=0;i<TABS.length;i++){var r2=fn(rewrite(sel,TABS[i]));if(r2&&(r2.length===undefined||r2.length))return r2;}}
   return fn(sel);
