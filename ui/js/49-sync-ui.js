@@ -152,7 +152,7 @@ if(gear){
   b.className='gear-btn';b.id='syncBtn';
   b.setAttribute('aria-label','Sync συσκευών');
   b.title='Sync συσκευών (τοπικό δίκτυο)';
-  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 14-5"/><path d="M18 3v4h-4"/><path d="M20 12a8 8 0 0 1-14 5"/><path d="M6 21v-4h4"/></svg>';
+  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13"/><path d="M14 5l3 3-3 3"/><path d="M20 16H7"/><path d="M10 13l-3 3 3 3"/></svg>';
   b.onclick=open;
   gear.parentNode.insertBefore(b,gear);
 }

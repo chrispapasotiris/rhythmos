@@ -481,6 +481,7 @@ g.children[2+t].setAttribute('x2',d.x*100);g.children[2+t].setAttribute('y2',d.y
 }
 ['tl','tr','br','bl'].forEach(function(k,i){
 var h=$('scQh'+k);h.style.left=(quad[i].x*100)+'%';h.style.top=(quad[i].y*100)+'%';h.style.display=cropMode==='quad'?'':'none';});
+layoutEdges();
 }
 /* CROP v2: 8 λαβές ΠΑΝΤΑ ορατές — οι γωνίες ελεύθερες, οι πλευρές άκαμπτες
    (σύρονται και διαγώνια, η πλευρά μένει ευθεία). Καμία εναλλαγή/toggle. */
@@ -559,6 +560,8 @@ rot:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
 prev:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 6 9 12 15 18"/></svg>',
 next:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>',
 scan:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 012-2h2"/><path d="M17 3h2a2 2 0 012 2v2"/><path d="M21 17v2a2 2 0 01-2 2h-2"/><path d="M7 21H5a2 2 0 01-2-2v-2"/><path d="M7 12h10"/></svg>',
+frame:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/></svg>',
+crop:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>',
 layList:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>',
 lay2:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg>',
 lay3:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="10" y="3" width="5" height="5" rx="1"/><rect x="17" y="3" width="4" height="5" rx="1"/><rect x="3" y="10" width="5" height="5" rx="1"/><rect x="10" y="10" width="5" height="5" rx="1"/><rect x="17" y="10" width="4" height="5" rx="1"/><rect x="3" y="17" width="5" height="4" rx="1"/><rect x="10" y="17" width="5" height="4" rx="1"/><rect x="17" y="17" width="4" height="4" rx="1"/></svg>'
@@ -598,16 +601,17 @@ r.innerHTML=
 +'<button class="sc-ico" id="scTorch" style="display:none" aria-label="Φακός">'+I.torch+'</button>'
 +'<button class="sc-btn" id="scToList">Σελίδες</button></div>'
 +'<div class="sc-bar col" id="scBarEdit">'
-+'<div class="sc-modes"><button type="button" id="scModeCrop">Αποκοπή</button><button type="button" id="scModeQuad">Πλαίσιο</button></div>'
 +'<div class="sc-chips" id="scChips">'
 +'<button data-f="orig">Αρχικό</button><button data-f="boost">Ενίσχυση</button>'
 +'<span class="sc-flex"></span>'
 +'<button class="sc-nav" id="scPrev" aria-label="Προηγούμενη σελίδα">'+I.prev+'</button>'
 +'<span class="sc-count" id="scEditCount">1/1</span>'
 +'<button class="sc-nav" id="scNext" aria-label="Επόμενη σελίδα">'+I.next+'</button></div>'
-+'<div class="sc-row"><button class="sc-ico" id="scRot" aria-label="Περιστροφή">'+I.rot+'</button>'
++'<div class="sc-row"><button type="button" class="sc-mode" id="scModeQuad" title="Ελεύθερο πλαίσιο 4 σημείων">'+I.frame+'Πλαίσιο</button>'
++'<button type="button" class="sc-mode" id="scModeCrop" title="Αποκοπή με άκαμπτες πλευρές">'+I.crop+'Αποκοπή</button>'
++'<button class="sc-ico" id="scRot" aria-label="Περιστροφή">'+I.rot+'</button>'
 +'<button class="sc-btn" id="scFull">Πλήρες κάδρο</button>'
-+'<button class="sc-btn pri" id="scDone">Τέλος</button></div></div>'
++'<button class="sc-btn" id="scDone">Τέλος</button></div></div>'
 +'<div class="sc-bar col" id="scBarPages">'
 +'<div class="sc-opts"><label>Μέγεθος<select id="scSize"><option value="a4">A4</option><option value="auto">Ίδιο με την εικόνα</option></select></label>'
 +'<label>Ποιότητα<select id="scQ"><option value="0.7">Ελαφριά</option><option value="0.85" selected>Κανονική</option><option value="0.95">Υψηλή</option></select></label></div>'

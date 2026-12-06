@@ -155,6 +155,11 @@ const upRs = readFileSync(path.join(ROOT, 'src-tauri', 'src', 'updater.rs'), 'ut
 ok('update UI: consent + progress + cancel + rollback', /set_internet_consent/.test(up) && /update-progress/.test(up) && /cancel_update/.test(up) && /rollback_update/.test(up));
 ok('updater: consent fail-closed + digest cross-check + part rename', /unwrap_or\(false\)/.test(upRs) && /cross_check_digest/.test(upRs) && /with_extension\("part"\)/.test(upRs) && /api.github.com/.test(upRs));
 const rel = readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
+ok('handles laid out every render', /layoutQuad\(\)\{[\s\S]{0,900}?layoutEdges\(\);/.test(scanner));
+ok('shell does not swallow header', /pointer-events:none/.test(readFileSync(path.join(UI,'css','24-desktop.css'),'utf8')));
+ok('toolbar injection tab-gated', /if\(currentTab!=='activities'\)return;/.test(readFileSync(path.join(jsDir,'27-polish.js'),'utf8')));
+ok('pdf editor viewer present', /pagesView/.test(pd) && /pdfjsLib/.test(pd) && /pd-grid/.test(readFileSync(path.join(UI,'css','25-sync-pdf.css'),'utf8')) && idxHtml.includes('vendor/pdfjs-3.11.174.min.js'));
+ok('compact scanner toolbar, neutral Τέλος', /sc-mode/.test(scanner) && !/sc-btn pri" id="scDone/.test(scanner));
 ok('release order sbom-prune-sums-attest-publish-postcheck', rel.indexOf('Merged SBOM') < rel.indexOf('Prune non-publishable') && rel.indexOf('Prune non-publishable') < rel.indexOf('Sign manifests') && rel.indexOf('Sign manifests') < rel.indexOf('Attest build provenance') && rel.indexOf('Attest build provenance') < rel.indexOf('Publish release') && rel.indexOf('Publish release') < rel.indexOf('Post-publish'));
 
 

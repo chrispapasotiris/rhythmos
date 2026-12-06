@@ -124,7 +124,7 @@ html.w3d-preview #tdWrap,html.bh-preview #tdWrap{visibility:hidden!important;poi
 .sc-qedge:active{transform:scale(1.12)}
 #scEdge.on{background:linear-gradient(135deg,var(--primary),var(--primary2,#8b5cf6));border-color:transparent;color:#fff}
 
-/* ΞΕΧΩΡΙΣΤΕΣ τεχνικές: Αποκοπή (άκαμπτες πλευρές) / Πλαίσιο (4 τελίτσες) */
-.sc-modes{display:flex;gap:6px;margin-bottom:2px}
-.sc-modes button{flex:1;padding:9px 8px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#eef1f8;font:700 .8rem system-ui,sans-serif;cursor:pointer}
-.sc-modes button.on{background:linear-gradient(135deg,var(--primary),var(--primary2,#8b5cf6));border-color:transparent;color:#fff}
+/* Compact editor toolbar (modern photo-editor style) */
+.sc-mode{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#eef1f8;font:700 .75rem system-ui,sans-serif;cursor:pointer}
+.sc-mode svg{width:14px;height:14px}
+.sc-mode.on{background:var(--primary);border-color:transparent;color:#fff}

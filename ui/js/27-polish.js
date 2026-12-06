@@ -209,8 +209,7 @@ c.setAttribute('data-cat',dd?(dd.categoryId||'organize'):'organize');
 }
 }
 });
-var act=document.querySelector('.nav-btn.active');
-if(!act||act.textContent.indexOf('Δραστηριότητες')<0)return;
+if(currentTab!=='activities')return;
 if(!document.getElementById('rhActTools')){
 var chips='<button type="button" class="rh-chip" data-rh-cat="" onclick="rhActSetCat(\'\')">Όλα</button>';
 ACT_CATS.forEach(function(k){

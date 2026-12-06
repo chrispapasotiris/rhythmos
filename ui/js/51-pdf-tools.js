@@ -4,7 +4,8 @@
 (function(){
 'use strict';
 var MAX_TOTAL=32*1024*1024, MAX_FILES=50, MAX_PAGES=2000;
-var root=null,mergeFiles=[],mode='merge';
+var root=null,mergeFiles=[],mode='pages';
+var vDocs=[],vPages=[],thumbBusy=false;
 function el(id){return document.getElementById(id);}
 function say(m){if(typeof window.showToast==='function')window.showToast(m);}
 function err(m){var e=el('pdErr');if(e)e.textContent=m;}
@@ -104,26 +105,123 @@ function splitView(){
     }catch(e){err('Αποτυχία ανάγνωσης PDF: '+e.message);}
   };
 }
+
+/* ---------- Σελίδες: viewer & editor (pdf.js thumbs + pdf-lib export) ---------- */
+function pagesView(){
+  var b=el('pdBody');
+  b.innerHTML='<p class="pd-note">Άνοιξε PDF για προβολή σελίδων· περιστροφή, διαγραφή, σειρά, προσθήκη κι εξαγωγή — όλα offline.</p>'
+    +'<input type="file" id="pdVIn" accept="application/pdf" multiple>'
+    +'<div class="pd-err" id="pdErr"></div><div class="pd-grid" id="pdGrid"></div>'
+    +'<div class="pd-actions"><button type="button" class="btn btn-primary" id="pdVOut">Εξαγωγή PDF</button></div>';
+  el('pdVIn').onchange=function(){addViewerFiles(Array.prototype.slice.call(this.files||[]));};
+  el('pdVOut').onclick=exportViewer;
+  renderGrid();
+}
+async function addViewerFiles(files){
+  err('');
+  var tot=vDocs.reduce(function(s,d){return s+d.size;},0)+files.reduce(function(s,f){return s+f.size;},0);
+  if(tot>MAX_TOTAL){err('Συνολικό μέγεθος > 32 MB.');return;}
+  for(var i=0;i<files.length;i++){
+    var f=files[i];
+    try{
+      var buf=await f.arrayBuffer();
+      var lib=await window.PDFLib.PDFDocument.load(buf);
+      if(vPages.length+lib.getPageCount()>MAX_PAGES){err('Όριο '+MAX_PAGES+' σελίδων.');return;}
+      var pj=await window.pdfjsLib.getDocument({data:buf.slice(0)}).promise;
+      var di=vDocs.length;
+      vDocs.push({lib:lib,pj:pj,size:f.size,name:f.name});
+      for(var p=0;p<lib.getPageCount();p++)vPages.push({d:di,i:p,rot:0,del:false,thumb:null});
+    }catch(e){err('Αποτυχία ανάγνωσης «'+f.name+'»: '+e.message);return;}
+  }
+  renderGrid();
+  renderThumbs();
+}
+function renderGrid(){
+  var g=el('pdGrid');if(!g)return;
+  g.innerHTML=vPages.map(function(p,idx){
+    return '<div class="pd-thumb'+(p.del?' deleted':'')+'" data-idx="'+idx+'">'
+      +(p.thumb?'<img src="'+p.thumb+'" style="transform:rotate('+p.rot+'deg)" alt="Σελίδα '+(idx+1)+'">':'<div class="pd-ph">…</div>')
+      +'<button type="button" class="pd-del" data-a="del" data-i="'+idx+'" aria-label="Διαγραφή σελίδας">✕</button>'
+      +'<div class="pd-ops">'
+      +'<button type="button" class="pd-mv" data-a="up" data-i="'+idx+'" aria-label="Πάνω">↑</button>'
+      +'<button type="button" class="pd-mv" data-a="down" data-i="'+idx+'" aria-label="Κάτω">↓</button>'
+      +'<button type="button" class="pd-mv" data-a="rot" data-i="'+idx+'" aria-label="Περιστροφή">⟳</button>'
+      +'<span class="pd-size">'+(idx+1)+'</span></div></div>';
+  }).join('');
+  Array.prototype.forEach.call(g.querySelectorAll('[data-a]'),function(btn){
+    btn.onclick=function(){
+      var i=+btn.dataset.i,a=btn.dataset.a,p=vPages[i];
+      if(a==='del')p.del=!p.del;
+      else if(a==='rot')p.rot=(p.rot+90)%360;
+      else if(a==='up'&&i>0){vPages[i]=vPages[i-1];vPages[i-1]=p;}
+      else if(a==='down'&&i<vPages.length-1){vPages[i]=vPages[i+1];vPages[i+1]=p;}
+      renderGrid();
+    };
+  });
+}
+async function renderThumbs(){
+  if(thumbBusy)return;thumbBusy=true;
+  var cap=Math.min(vPages.length,240);
+  for(var k=0;k<cap;k++){
+    var p=vPages[k];
+    if(p.thumb)continue;
+    try{
+      var page=await vDocs[p.d].pj.getPage(p.i+1);
+      var vp0=page.getViewport({scale:1});
+      var scale=150/vp0.width;
+      var vp=page.getViewport({scale:scale});
+      var cv=document.createElement('canvas');cv.width=Math.ceil(vp.width);cv.height=Math.ceil(vp.height);
+      await page.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
+      p.thumb=cv.toDataURL('image/jpeg',0.7);
+    }catch(e){p.thumb=null;}
+    var img=el('pdGrid')&&el('pdGrid').querySelector('[data-idx="'+k+'"] img');
+    var ph=el('pdGrid')&&el('pdGrid').querySelector('[data-idx="'+k+'"] .pd-ph');
+    if(p.thumb&&ph){var im=document.createElement('img');im.src=p.thumb;im.style.transform='rotate('+p.rot+'deg)';im.alt='Σελίδα '+(k+1);ph.replaceWith(im);}
+  }
+  thumbBusy=false;
+}
+async function exportViewer(){
+  err('');
+  var live=vPages.filter(function(p){return !p.del;});
+  if(!live.length){err('Δεν υπάρχουν σελίδες για εξαγωγή.');return;}
+  try{
+    var out=await window.PDFLib.PDFDocument.create();
+    for(var k=0;k<live.length;k++){
+      var p=live[k];
+      var cp=await out.copyPages(vDocs[p.d].lib,[p.i]);
+      var pg=cp[0];
+      var base=vDocs[p.d].lib.getPage(p.i).getRotation().angle;
+      pg.setRotation(window.PDFLib.degrees((base+p.rot)%360));
+      out.addPage(pg);
+    }
+    var bytes=await out.save();
+    download(new Blob([bytes],{type:'application/pdf'}),'rhythmos-edited.pdf');
+    say('Εξήχθησαν '+live.length+' σελίδες.');
+  }catch(e){err('Αποτυχία εξαγωγής: '+e.message);}
+}
 function open(){
   if(!root){
     root=document.createElement('div');root.id='pdRoot';root.className='sy-overlay';
-    root.innerHTML='<div class="sy-card"><div class="sy-head"><strong>PDF — συνένωση / διαχωρισμός</strong><button type="button" class="sy-x" aria-label="Κλείσιμο">✕</button></div>'
-      +'<div class="pd-tabs"><button type="button" id="pdTabM">Συνένωση</button><button type="button" id="pdTabS">Διαχωρισμός</button></div>'
+    root.innerHTML='<div class="sy-card"><div class="sy-head"><strong>PDF — προβολή & επεξεργασία</strong><button type="button" class="sy-x" aria-label="Κλείσιμο">✕</button></div>'
+      +'<div class="pd-tabs"><button type="button" id="pdTabP">Σελίδες</button><button type="button" id="pdTabM">Συνένωση</button><button type="button" id="pdTabS">Διαχωρισμός</button></div>'
       +'<div id="pdBody"></div></div>';
     document.body.appendChild(root);
     root.addEventListener('click',function(e){if(e.target===root)close();});
     root.querySelector('.sy-x').onclick=close;
     document.addEventListener('keydown',function(e){if(e.key==='Escape'&&root.style.display==='block')close();});
+    el('pdTabP').onclick=function(){mode='pages';tabs();pagesView();};
     el('pdTabM').onclick=function(){mode='merge';tabs();mergeView();};
     el('pdTabS').onclick=function(){mode='split';tabs();splitView();};
   }
   root.style.display='block';
   tabs();
-  if(mode==='merge')mergeView();else splitView();
+  if(mode==='pages')pagesView();else if(mode==='merge')mergeView();else splitView();
 }
 function tabs(){
+  el('pdTabP').classList.toggle('on',mode==='pages');
   el('pdTabM').classList.toggle('on',mode==='merge');
   el('pdTabS').classList.toggle('on',mode==='split');
 }
+if(window.pdfjsLib&&window.pdfjsLib.GlobalWorkerOptions)window.pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdfjs-3.11.174.worker.min.js';
 window.openPdfTools=open;
 })();
