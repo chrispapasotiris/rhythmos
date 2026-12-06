@@ -172,6 +172,10 @@ ok('QR canvas explicit px + quiet zone', /function qrCanvas\(text,avail\)/.test(
 ok('crop: corner = two edge handles, edges axis-locked', /if\(cropMode==='crop'\)\{if\(which==='L'\|\|which==='R'\)dy=0;else dx=0;\}/.test(scanner) && /var vp=\(k===0\|\|k===3\)\?\[0,3\]:\[1,2\]/.test(scanner));
 ok('crop corners are brackets not dots', /\.sc-qh-crop#scQhtl\{border-left:3px solid/.test(readFileSync(path.join(UI,'css','23-tools.css'),'utf8')));
 ok('filter preview-only (no DB.put in setFilter)', /function setFilter\(f\)\{\nvar pg=S\.pages\[S\.idx\];if\(!pg\)return;\n\/\* Προεπισκόπηση μόνο/.test(scanner));
+ok('withGlobalTauri enabled (native bridge exists)', /"withGlobalTauri": true/.test(readFileSync(path.join(ROOT,'src-tauri','tauri.conf.json'),'utf8')));
+ok('sync invoke guarded + Orbit-like chrome', /Το sync απαιτεί native build/.test(sy) && /Συγχρονισμός/.test(sy) && /sy-banner/.test(sy) && /Κωδικός: /.test(sy) && /sy-old/.test(sy) && /Κλείσιμο/.test(sy));
+ok('no stuck placeholder text', !/Δημιουργία QR/.test(sy));
+ok('offline file transfer merge', /syExpFile/.test(sy) && /rhSync\.merge\(window\.state,obj\)/.test(sy));
 ok('camera opens only after explicit consent button', /syCamGo/.test(sy) && /gate\.remove\(\);startCam\(\);/.test(sy));
 ok('rust: IDENTICAL uppercase + RFC1918 peer filter', /IDENTICAL/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')) && /non-local-peer/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')));
 ok('release order sbom-prune-sums-attest-publish-postcheck', rel.indexOf('Merged SBOM') < rel.indexOf('Prune non-publishable') && rel.indexOf('Prune non-publishable') < rel.indexOf('Sign manifests') && rel.indexOf('Sign manifests') < rel.indexOf('Attest build provenance') && rel.indexOf('Attest build provenance') < rel.indexOf('Publish release') && rel.indexOf('Publish release') < rel.indexOf('Post-publish'));

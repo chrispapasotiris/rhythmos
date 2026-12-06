@@ -6,7 +6,10 @@
 var root=null,stream=null,raf=0,lastScan=0,pollTimer=0,hostInfo=null,lastData='';
 function el(id){return document.getElementById(id);}
 function toast(m){if(typeof window.toast==='function')window.toast(m);else if(typeof window.showToast==='function')window.showToast(m);}
-function invoke(cmd,args){return window.__TAURI__.core.invoke(cmd,args);}
+function invoke(cmd,args){
+  if(window.__TAURI__&&window.__TAURI__.core&&window.__TAURI__.core.invoke)return window.__TAURI__.core.invoke(cmd,args);
+  return Promise.reject(new Error('Το sync απαιτεί native build (Tauri), όχι browser.'));
+}
 function stopCamera(){
   if(raf){cancelAnimationFrame(raf);raf=0;}
   if(stream){stream.getTracks().forEach(function(t){t.stop();});stream=null;}
@@ -35,22 +38,25 @@ function qrCanvas(text,avail){
 }
 function hostView(){
   var body=el('syBody');
-  body.innerHTML='<p class="sy-note">Η άλλη συσκευή σκανάρει αυτό το QR. Μόνο τοπικό δίκτυο — τίποτα δεν φεύγει στο internet.</p>'
-    +'<div class="sy-qr" id="syQr"><span style="color:#0b0d12;font-size:.8rem">Δημιουργία QR…</span></div>'
-    +'<p class="sy-note" id="syExp"></p>'
-    +'<p class="sy-note">Ανέβασε τη φωτεινότητα της οθόνης στο μέγιστο για καλύτερη σάρωση.</p>'
-    +'<p class="sy-note">Κράτα την οθόνη ανοιχτή και την εφαρμογή στο προσκήνιο όσο περιμένεις σκανάρισμα.</p>'
-    +'<div class="sy-actions"><button type="button" class="btn btn-ghost" id="syCancel">Ακύρωση</button></div>';
-  el('syCancel').onclick=close;
+  body.innerHTML=bannerHTML()
+    +'<div class="sy-qr" id="syQr"></div>'
+    +'<div class="sy-code" id="syCode">Κωδικός: —</div>'
+    +'<p class="sy-note sy-exp" id="syExp"></p>'
+    +'<p class="sy-note">Ανέβασε τη φωτεινότητα στο μέγιστο και κράτα την οθόνη ανοιχτή όσο περιμένεις σκανάρισμα.</p>'
+    +oldWayHTML()
+    +'<div class="sy-foot"><button type="button" class="sy-close" id="syCancel">Κλείσιμο</button></div>';
+  el('syCancel').onclick=close;wireOldWay();
   invoke('sync_host_start',{stateJson:JSON.stringify(window.state)}).then(function(info){
     hostInfo=info;
     var q=el('syQr');q.innerHTML='';
     try{q.appendChild(qrCanvas(info.envelope,Math.max(200,q.clientWidth-20)));}
     catch(err){q.innerHTML='<span style="color:#dc2626;font-size:.8rem">Αποτυχία δημιουργίας QR: '+String(err&&err.message||err)+'</span>';}
+    var tk=String(info.token||'').replace(/[^A-Za-z0-9]/g,'').toUpperCase();
+    var ce=el('syCode');if(ce)ce.textContent='Κωδικός: '+(tk.slice(0,4)+'-'+tk.slice(4,8));
+    var until=new Date(info.expires).toLocaleTimeString('el-GR',{hour:'2-digit',minute:'2-digit'});
+    var e0=el('syExp');if(e0)e0.textContent='Παράθυρο ανοιχτό έως '+until+' — σκάναρε το QR με την άλλη συσκευή (μία χρήση).';
     var tick=function(){
-      var left=Math.max(0,Math.round((info.expires-Date.now())/1000));
-      var e=el('syExp');if(e)e.textContent='Ισχύει για '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+' · μία χρήση';
-      if(left<=0){close();toast('Το QR έληξε. Άνοιξε νέο sync.');}
+      if(Date.now()>=info.expires){close();toast('Το QR έληξε. Άνοιξε νέο sync.');}
     };
     tick();
     pollTimer=setInterval(function(){
@@ -68,13 +74,15 @@ function hostView(){
 }
 function scanView(){
   var body=el('syBody');
-  body.innerHTML='<video id="syVideo" playsinline muted class="sy-video"></video>'
+  body.innerHTML=bannerHTML()+'<video id="syVideo" playsinline muted class="sy-video"></video>'
     +'<p class="sy-note">Στόχευσε το QR της άλλης συσκευής (απόσταση ~30–90 εκ.).</p>'
     +'<div class="sy-actions"><button type="button" class="btn btn-ghost" id="syTorch">Φακός</button>'
     +'<button type="button" class="btn btn-ghost" id="syPhoto">Από φωτογραφία</button>'
     +'<button type="button" class="btn btn-ghost" id="syBack2">Πίσω</button></div>'
+    +oldWayHTML()+'<div class="sy-foot"><button type="button" class="sy-close" id="syCloseScan">Κλείσιμο</button></div>'
     +'<input type="file" id="syFile" accept="image/*" style="display:none">';
   el('syBack2').onclick=function(){stopCamera();rolesView();};
+  el('syCloseScan').onclick=close;wireOldWay();
   el('syPhoto').onclick=function(){el('syFile').click();};
   el('syFile').onchange=function(){
     var f=this.files&&this.files[0];if(!f)return;
@@ -144,16 +152,58 @@ function gotEnvelope(text){
     el('syBack4').onclick=rolesView;
   });
 }
+function bannerHTML(){
+  return '<div class="sy-banner">Οι δύο συσκευές πρέπει να είναι στο <strong>ίδιο Wi‑Fi</strong>. Πατάς μία φορά Συγχρονισμός και ενημερώνονται <strong>και οι δύο</strong>. Δεν φεύγει τίποτα στο internet.</div>';
+}
+function oldWayHTML(){
+  return '<details class="sy-old"><summary>Χωρίς κοινό δίκτυο; Μεταφορά με QR/αρχείο (παλιός τρόπος)</summary>'
+    +'<div class="sy-actions"><button type="button" class="btn btn-ghost" id="syExpFile">Εξαγωγή αρχείου</button>'
+    +'<button type="button" class="btn btn-ghost" id="syImpFile">Εισαγωγή αρχείου</button></div>'
+    +'<input type="file" id="syImpInput" accept=".json,application/json" style="display:none">'
+    +'<p class="sy-note">Το αρχείο είναι απλή JSON με τα δεδομένα σου — φύλαξέ το ιδιωτικά. Η εισαγωγή κάνει merge ανά record (νεότερο κερδίζει, οι διαγραφές μένουν).</p></details>';
+}
+function wireOldWay(){
+  var ex=el('syExpFile'),im=el('syImpFile'),inp=el('syImpInput');
+  if(ex)ex.onclick=function(){
+    var blob=new Blob([JSON.stringify(window.state)],{type:'application/json'});
+    var a=document.createElement('a');a.href=URL.createObjectURL(blob);
+    a.download='rhythmos-sync-'+new Date().toISOString().slice(0,10)+'.json';
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
+    toast('Το αρχείο αποθηκεύτηκε.');
+  };
+  if(im&&inp){
+    im.onclick=function(){inp.click();};
+    inp.onchange=function(){
+      var f=this.files&&this.files[0];this.value='';if(!f)return;
+      var rd2=new FileReader();
+      rd2.onload=function(){
+        try{
+          var obj=JSON.parse(String(rd2.result));
+          if(!obj||typeof obj!=='object')throw new Error('μη έγκυρο αρχείο');
+          window.state=window.rhSync.merge(window.state,obj);
+          saveState();render();
+          toast('Το αρχείο συγχωνεύτηκε (νεότερο κερδίζει).');
+        }catch(e){toast('Αποτυχία εισαγωγής: '+String(e&&e.message||e));}
+      };
+      rd2.readAsText(f);
+    };
+  }
+}
 function rolesView(){
   stopCamera();
   if(pollTimer){clearInterval(pollTimer);pollTimer=0;}
   if(hostInfo){invoke('sync_host_stop',{}).catch(function(){});hostInfo=null;}
-  el('syBody').innerHTML='<div class="sy-roles">'
-    +'<button type="button" class="sy-role" id="syHost"><strong>Δείξε QR</strong><span>Αυτή η συσκευή φιλοξενεί· η άλλη σκανάρει και στέλνει.</span></button>'
-    +'<button type="button" class="sy-role" id="syScan"><strong>Σκάναρε QR</strong><span>Αυτή η συσκευή στέλνει τα δικά της και παίρνει της άλλης.</span></button>'
-    +'</div><p class="sy-note">Και οι δύο ρόλοι κάνουν merge ανά record (νεότερο κερδίζει, οι διαγραφές μένουν διαγραφές). Ίδιο Wi‑Fi/LAN απαιτείται.</p>';
+  el('syBody').innerHTML=bannerHTML()
+    +'<div class="sy-rolesrow">'
+    +'<button type="button" class="sy-go sy-go-primary" id="syScan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/></svg>Σκάναρε QR άλλης συσκευής</button>'
+    +'<button type="button" class="sy-go sy-go-ghost" id="syHost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>Δείξε QR σε αυτή τη συσκευή</button>'
+    +'</div>'
+    +oldWayHTML()
+    +'<div class="sy-foot"><button type="button" class="sy-close" id="syCloseRoles">Κλείσιμο</button></div>';
   el('syHost').onclick=hostView;
   el('syScan').onclick=scanView;
+  el('syCloseRoles').onclick=close;wireOldWay();
 }
 function place(){
   if(!root)return;
@@ -172,7 +222,7 @@ window.addEventListener('resize',function(){if(root&&root.style.display==='block
 function open(){
   if(!root){
     root=document.createElement('div');root.id='syRoot';root.className='sy-overlay';
-    root.innerHTML='<div class="sy-card"><div class="sy-head"><strong>Sync συσκευών</strong><button type="button" class="sy-x" aria-label="Κλείσιμο">✕</button></div><div id="syBody"></div></div>';
+    root.innerHTML='<div class="sy-card"><div class="sy-head"><strong>Συγχρονισμός</strong><button type="button" class="sy-x" aria-label="Κλείσιμο">✕</button></div><div id="syBody"></div></div>';
     document.body.appendChild(root);
     root.addEventListener('click',function(e){if(e.target===root)close();});
     root.querySelector('.sy-x').onclick=close;

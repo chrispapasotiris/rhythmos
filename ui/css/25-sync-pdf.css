@@ -13,7 +13,21 @@
 .sy-x{width:30px;height:30px;border-radius:9px;border:1px solid var(--line);background:var(--soft);color:var(--muted);cursor:pointer}
 .sy-note{font-size:.78rem;color:var(--muted);line-height:1.5;margin:8px 0}
 .sy-err{font-size:.82rem;color:#dc2626;line-height:1.5;margin:8px 0}
-.sy-qr{display:flex;justify-content:center;padding:10px;background:#fff;border-radius:14px;margin:10px 0}
+.sy-qr{display:flex;justify-content:center;align-items:center;min-height:280px;padding:10px;background:#fff;border-radius:14px;margin:10px 0}
+.sy-banner{background:var(--soft);background:color-mix(in srgb,var(--primary) 16%,transparent);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:.78rem;line-height:1.55;color:var(--text);margin:2px 0 12px}
+.sy-rolesrow{display:flex;gap:8px;flex-wrap:wrap}
+.sy-go{flex:1 1 150px;display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 12px;border-radius:12px;font:700 .8rem system-ui,sans-serif;cursor:pointer;border:1px solid var(--line);background:var(--soft);color:var(--text)}
+.sy-go svg{width:17px;height:17px;flex:0 0 auto}
+.sy-go-primary{background:linear-gradient(135deg,var(--primary),var(--primary2));border-color:transparent;color:#fff}
+.sy-go:active{transform:scale(.97)}
+.sy-code{margin:10px 0 6px;padding:10px;border-radius:12px;background:var(--soft);background:color-mix(in srgb,var(--primary) 22%,transparent);color:var(--text);font:700 .95rem ui-monospace,SFMono-Regular,Menlo,monospace;text-align:center;letter-spacing:.08em}
+.sy-exp{text-align:center}
+.sy-old{margin:12px 0 4px;font-size:.75rem;color:var(--muted)}
+.sy-old summary{cursor:pointer;padding:4px 0}
+.sy-old[open] summary{margin-bottom:6px}
+.sy-foot{display:flex;justify-content:flex-end;margin-top:10px}
+.sy-close{background:none;border:0;color:var(--muted);font:700 .8rem system-ui,sans-serif;cursor:pointer;padding:6px 2px}
+.sy-close:hover{color:var(--text)}
 .sy-qr canvas{display:block;margin:0 auto;max-width:100%;image-rendering:pixelated}
 .sy-video{width:100%;border-radius:14px;background:#000;aspect-ratio:4/3;object-fit:cover}
 .sy-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
