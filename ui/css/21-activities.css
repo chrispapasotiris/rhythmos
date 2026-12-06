@@ -22,3 +22,31 @@
 .rh-cat-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:middle}
 .rh-grip{flex:0 0 auto;width:34px;height:34px;display:grid;place-items:center;border-radius:11px;border:1px solid var(--line);background:var(--soft);color:var(--muted);font-size:.95rem;cursor:grab;touch-action:none;user-select:none}
 .rh-grip:active{cursor:grabbing;background:var(--primary);color:#fff;border-color:transparent}
+
+/* Compact metrics v1 — λιγότερο ύψος σε ΟΛΕΣ τις διατάξεις, ίδια πληροφορία */
+.activity .metric{padding:6px 8px;gap:3px}
+.activity .metric>span{margin:0;font-size:.58rem}
+.activity .metric>strong{font-size:.85rem;margin:0}
+.activity .metric>small{margin:0;font-size:.6rem}
+.activity .metric .progress{height:4px}
+/* View bar: Λίστα / Πλέγμα 3×3 */
+.rh-viewbar{display:flex;gap:6px;margin-top:8px}
+.rh-viewbar button{flex:1;padding:7px 8px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font:700 .72rem system-ui,sans-serif;cursor:pointer}
+.rh-viewbar button.on{background:var(--primary);border-color:transparent;color:#fff}
+/* Πλέγμα 3×3: μικρότερες κάρτες, ίδιες λειτουργίες */
+#view.act-grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:start}
+#view.act-grid3>#rhActTools,#view.act-grid3>.actions,#view.act-grid3>.section-title,#view.act-grid3>.rh-study-head,#view.act-grid3>.rh-mk-bar,#view.act-grid3>#rh-monthly-card,#view.act-grid3>.rh-empty{grid-column:1/-1}
+#view.act-grid3 .card.activity{padding:10px;margin:0}
+#view.act-grid3 .activity-head .icon{width:30px;height:30px;font-size:.8rem}
+#view.act-grid3 .activity-title h3{font-size:.82rem}
+#view.act-grid3 .activity-title p{font-size:.62rem}
+#view.act-grid3 .metrics{gap:4px;margin:8px 0}
+#view.act-grid3 .metric{padding:4px 6px;gap:2px}
+#view.act-grid3 .metric>span{font-size:.55rem}
+#view.act-grid3 .metric>strong{font-size:.75rem}
+#view.act-grid3 .metric>small{font-size:.55rem}
+#view.act-grid3 .metric .progress{display:none}
+#view.act-grid3 .note{font-size:.62rem;margin:6px 0 0}
+#view.act-grid3 .actions{gap:4px}
+#view.act-grid3 .actions .btn{padding:7px 6px;font-size:.68rem}
+@media(max-width:700px){#view.act-grid3{grid-template-columns:repeat(2,minmax(0,1fr))}}

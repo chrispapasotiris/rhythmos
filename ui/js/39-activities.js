@@ -31,6 +31,10 @@ function rhActToolsHTML(){
     +'<button type="button" onclick="rhSortBy(\'today\')">Σήμερα</button>'
     +'<button type="button" onclick="rhSortBy(\'week\')">Εβδομάδα</button>'
     +'<button type="button" onclick="rhSortBy(\'left\')">Υπόλοιπο</button>'
+    +'</div>'
+    +'<div class="rh-viewbar" role="group" aria-label="Διάταξη καρτών">'
+    +'<button type="button" id="rhViewList" onclick="rhActSetView(\'list\')">Λίστα</button>'
+    +'<button type="button" id="rhViewGrid" onclick="rhActSetView(\'grid3\')">Πλέγμα 3×3</button>'
     +'</div></div>';
 }
 function rhActFilter(){
@@ -55,6 +59,8 @@ function rhActFilter(){
     b.classList.toggle('on',(b.getAttribute('data-rh-cat')||'')===rhActCat);
   });
 }
+function rhActSetView(v){state.ui=state.ui||{};state.ui.actView=(v==='grid3')?'grid3':'list';saveState();rhActApplyView();}
+function rhActApplyView(){var m=document.getElementById('view');if(!m)return;var g=!!(state.ui&&state.ui.actView==='grid3');m.classList.toggle('act-grid3',g);var a=document.getElementById('rhViewList'),b=document.getElementById('rhViewGrid');if(a)a.classList.toggle('on',!g);if(b)b.classList.toggle('on',g);}
 function rhSortBy(k){
   var now=Date.now(),ws=startOfWeek(),ds=startOfDay();
   function val(o,isCourse){

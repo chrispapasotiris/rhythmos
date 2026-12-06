@@ -64,6 +64,30 @@ ok('guard rejects non-finite number', ctx.rhValidateBackup({ ...good, logs: [{ t
 // 6. audio placeholders documented
 ok('audio README present', existsSync(path.join(UI, 'audio', 'README.md')));
 
+// 6b. crash guard: file tracks must load via fetch->blob, never direct src
+const resilient = readFileSync(path.join(jsDir, '09-audio-resilient.js'), 'utf8');
+ok('file tracks use blob guard', !/audStartUrl\(tr\.url/.test(resilient) && /fetch\(tr\.url\)/.test(resilient));
+
+// 6c. scanner: edge mode added WITHOUT removing 4-point mode
+const scanner = readFileSync(path.join(jsDir, '45-tools-scanner.js'), 'utf8');
+ok('scanner rigid edges present', /function dragEdge\(/.test(scanner) && /q0\[k\]\.x\+dx/.test(scanner) && /scQe/.test(scanner));
+ok('scanner 4-point mode intact', /function dragCorner\(/.test(scanner) && /scQhtl/.test(scanner));
+ok('scanner no confusing toggle', !/edgeToggle/.test(scanner) && !/scEdge/.test(scanner));
+
+// 6d. activities: 3x3 grid view + compact metrics, list default untouched
+const acts = readFileSync(path.join(jsDir, '39-activities.js'), 'utf8');
+const actCss = readFileSync(path.join(ROOT, 'ui/css/21-activities.css'), 'utf8');
+ok('activities grid view present', /function rhActSetView\(/.test(acts) && /act-grid3/.test(actCss) && /repeat\(3,minmax\(0,1fr\)\)/.test(actCss));
+ok('activities compact metrics', /\.activity \.metric\{padding:6px 8px/.test(actCss));
+
+// 6e. desktop shell: single-document panels, no iframes, mobile path untouched
+const shell = readFileSync(path.join(jsDir, '50-desktop-shell.js'), 'utf8');
+const idxHtml = readFileSync(path.join(UI, 'index.html'), 'utf8');
+ok('desktop shell wired', idxHtml.includes('js/50-desktop-shell.js') && idxHtml.includes('css/24-desktop.css'));
+ok('desktop shell single-doc', !/iframe/i.test(shell) && /renderAllPanels/.test(shell) && /IS_DESKTOP/.test(shell));
+ok('desktop shell early-return on mobile', /if\(!IS_DESKTOP\)return;/.test(shell));
+ok('desktop shell drag swap + toggle', /rh_panel_order/.test(shell) && /rh_ui_mode/.test(shell) && /rhModeToggle/.test(shell));
+
 // 7. fonts vendored
 ok('fonts vendored', existsSync(path.join(UI, 'fonts', 'roboto-greek-400.css')) && existsSync(path.join(UI, 'fonts', 'roboto-greek-400-normal.woff2')));
 
