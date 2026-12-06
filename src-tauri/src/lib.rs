@@ -1,0 +1,47 @@
+//! Ρυθμός — native core.
+//!
+//! Architecture boundaries (see docs/ARCHITECTURE.md):
+//! - `storage`: durable, atomic local state + rotating backups. The webview's
+//!   localStorage stays the synchronous UI cache; this module is the source of
+//!   truth on disk and the recovery path.
+//! - `updater`: the ONLY network surface. Fail-closed signature + checksum
+//!   verification, host allowlist, size caps, timeouts, anti-downgrade, rollback.
+//! - `import_guard`: schema/size validation for any untrusted JSON entering
+//!   the app (backup import, state restore).
+//! - `tools`: registry of tool slots (scanner today; signed plugins later).
+//!
+//! Nothing here assumes accounts, servers or web auth. When those arrive,
+//! they layer ON TOP of these boundaries, not inside them.
+
+mod import_guard;
+mod storage;
+mod tools;
+mod updater;
+
+use tauri::Manager;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_notification::init())
+        .setup(|app| {
+            let dir = app
+                .path()
+                .app_data_dir()
+                .expect("app data dir must be resolvable");
+            std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+            app.manage(storage::Store::new(dir));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            storage::load_state,
+            storage::save_state,
+            storage::list_backups,
+            import_guard::validate_backup,
+            updater::check_update,
+            updater::install_update,
+            tools::list_tools,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Ρυθμός");
+}

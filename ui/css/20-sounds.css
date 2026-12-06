@@ -1,0 +1,16 @@
+.rh-snd-pick{margin-top:12px}
+.rh-snd-pick>label{display:block;font-size:.63rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.rh-snd-pick .cat{display:block;font-size:.62rem;color:var(--muted);margin-bottom:6px;line-height:1.35}
+.rh-snd-pick .row{display:flex;gap:6px;align-items:stretch}
+.rh-snd-pick select{flex:1;min-width:0;padding:9px 8px;border-radius:11px;border:1px solid var(--line);background:var(--input-bg);color:var(--text);font:600 .78rem system-ui,sans-serif}
+.rh-snd-pick select:focus-visible{outline:2px solid var(--primary);outline-offset:1px}
+.rh-snd-pv{flex:0 0 auto;width:40px;border-radius:11px;border:1px solid var(--line);background:var(--soft);color:var(--primary);display:grid;place-items:center;cursor:pointer;padding:0;transition:transform .15s,background .15s}
+.rh-snd-pv:hover{background:rgba(99,102,241,.16);background:color-mix(in srgb,var(--primary) 16%,transparent)}
+.rh-snd-pv:active{transform:scale(.93)}
+.rh-snd-pv svg{width:15px;height:15px;display:block}
+.rh-snd-pv.on{animation:rhPvPulse .5s ease}
+@keyframes rhPvPulse{0%{transform:scale(1)}45%{transform:scale(1.14)}100%{transform:scale(1)}}
+.rh-snd-desc{margin-top:5px;font-size:.66rem;color:var(--muted);line-height:1.4;min-height:1.4em}
+.rh-snd-reset{margin-top:11px;width:100%;padding:9px;border-radius:11px;border:1px solid var(--line);background:var(--soft);color:var(--text);font:700 .74rem system-ui,sans-serif;cursor:pointer}
+.rh-snd-reset:hover{background:rgba(99,102,241,.14);background:color-mix(in srgb,var(--primary) 14%,transparent)}
+@media(prefers-reduced-motion:reduce){.rh-snd-pv.on{animation:none}}

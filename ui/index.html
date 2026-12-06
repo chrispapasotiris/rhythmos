@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ρυθμός</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#6366f1">
+<meta name="app-version" content="3.0.0">
+<link rel="stylesheet" href="fonts/roboto-greek-400.css">
+<link rel="stylesheet" href="fonts/roboto-greek-500.css">
+<link rel="stylesheet" href="fonts/roboto-greek-700.css">
+<link rel="stylesheet" href="css/01-base.css">
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="header-row">
+      <div class="header-left">
+        <div class="header-date" id="headerDate"></div>
+        <button class="focus-badge hidden" id="focusBadge" onclick="openFocusOverlay()"></button>
+      </div>
+      <button class="update-btn" id="updateBtn" onclick="if(window.__force){safeSettings();}else if(window.checkForUpdate){checkForUpdate();}else{safeSettings();}" aria-label="Έλεγχος ενημερώσεων">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 19h16"/></svg>
+</button>
+      <button class="gear-btn" onclick="if(window.openAppearance){openAppearance();}else{safeSettings();}" aria-label="Εμφάνιση">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+      </button>
+    </div>
+  </header>
+  <main id="view"></main>
+  <div id="runningDock"></div>
+  <nav>
+    <button class="nav-btn" data-tab="day" onclick="setTab('day')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M9 20v-6h6v6"/></svg><span>Ημέρα</span></button>
+    <button class="nav-btn" data-tab="activities" onclick="setTab('activities')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 13V9"/><path d="M9 2h6"/></svg><span>Δραστηριότητες</span></button>
+    <button class="nav-btn" data-tab="schedule" onclick="setTab('schedule')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Πρόγραμμα</span></button>
+    <button class="nav-btn" data-tab="analysis" onclick="setTab('analysis')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 5-5"/></svg><span>Ανάλυση</span></button>
+    <button class="nav-btn" data-tab="settings" onclick="setTab('settings')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h8M16 7h4M4 12h4M12 12h8M4 17h8M16 17h4"/><circle cx="14" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="14" cy="17" r="2"/></svg><span>Ρυθμίσεις</span></button>
+  </nav>
+</div>
+<div id="modalOverlay" onclick="if(event.target===this)closeModal()"></div>
+<div id="toast"></div>
+<div class="focus-overlay hidden" id="focusOverlay">
+  <div class="fo-label" id="foLabel">Focus</div>
+  <div class="fo-activity" id="foActivity">—</div>
+  <div class="fo-timer" id="foTimer">25:00</div>
+  <div class="pomo-dots" id="foDots"></div>
+  <div class="actions" id="foActions"></div>
+</div>
+
+<script src="js/01-core.js"></script>
+  
+<link rel="stylesheet" href="css/02-audio.css">
+<script src="js/02-audio.js"></script>
+
+<script src="js/03-audio-shuffle.js"></script>
+
+
+
+<link rel="stylesheet" href="css/03-schedule-drag.css">
+
+<script src="js/05-sleep-pattern.js"></script>
+
+  
+<script src="js/06-schedule-slots.js"></script>
+
+<script src="js/07-schedule-repo.js"></script>
+
+<script src="js/08-schedule-defer.js"></script>  
+
+<script src="js/09-audio-resilient.js"></script>
+
+<script src="js/10-notify.js"></script>
+
+<script src="js/11-undo.js"></script>
+
+<script src="js/12-pause.js"></script>
+  
+<link rel="stylesheet" href="css/04-gear.css">
+
+<script src="js/13-health.js"></script>
+
+<script src="js/14-categories.js"></script>
+
+<link rel="stylesheet" href="css/05-visual.css">
+
+<link rel="stylesheet" href="css/06-healthbar.css">
+
+<script src="js/15-health-alarm.js"></script>
+
+<script src="js/16-day-model.js"></script>
+
+<script src="js/17-day-audit.js"></script>
+
+<link rel="stylesheet" href="css/07-timeline.css">
+
+<script src="js/18-day-view.js"></script>
+
+<link rel="stylesheet" href="css/08-goals.css">
+
+<script src="js/19-goals.js"></script>
+
+  
+
+<script src="js/20-streak.js"></script>
+
+<script src="js/21-day-shutdown.js"></script>
+
+<link rel="stylesheet" href="css/09-themes.css">
+
+<script src="js/22-themes.js"></script>
+
+<link rel="stylesheet" href="css/10-budget.css">
+
+<script src="js/23-rhythm-v4.js"></script>
+
+<link rel="stylesheet" href="css/11-numbers.css">
+
+<script src="js/24-rhythm-v5.js"></script>
+
+<link rel="stylesheet" href="css/12-hero.css">
+
+<script src="js/25-ux.js"></script>
+
+<link rel="stylesheet" href="css/13-study.css">
+
+<script src="js/26-courses.js"></script>
+
+<link rel="stylesheet" href="css/14-polish.css">
+
+<script src="js/27-polish.js"></script>
+
+
+
+<link rel="stylesheet" href="css/15-urgent.css">
+
+<script src="js/28-fixes.js"></script>
+
+<link rel="stylesheet" href="css/16-ink.css">
+
+<script src="js/29-rhythm-v6.js"></script>
+
+<link rel="stylesheet" href="css/17-pomodoro.css">
+
+<script src="js/30-pomodoro.js"></script>
+
+<link rel="stylesheet" href="css/18-welcome.css">
+
+<script src="js/31-boot.js"></script>
+
+<link rel="stylesheet" href="css/19-help.css">
+
+<script src="js/32-limits-feedback.js"></script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="css/20-sounds.css">
+
+<script src="js/33-sounds.js"></script>
+
+<script src="js/34-selfcheck.js"></script>
+
+<script src="js/35-timing-render.js"></script>
+
+<script src="js/36-semester-goals.js"></script>
+
+<script src="js/37-clean-defs.js"></script>
+
+<script src="js/38-defs-check.js"></script>
+
+<link rel="stylesheet" href="css/21-activities.css">
+<script src="js/39-activities.js"></script>
+
+<script src="js/40-data.js"></script>
+<script src="js/41-stability.js"></script>
+
+<link rel="stylesheet" href="css/22-drag.css">
+
+<script src="js/42-drag-v2.js"></script>
+
+<script src="js/43-drag-v3.js"></script>
+
+<script src="js/44-slot-overlaps.js"></script>
+
+
+<!-- ===== ΕΡΓΑΛΕΙΑ v9: ΣΥΡΤΑΡΙ + ΣΑΡΩΤΗΣ — διατάξεις λίστας/πλέγματος + δείκτες μίας κάρτας ===== -->
+<link rel="stylesheet" href="css/23-tools.css">
+<script src="js/45-tools-scanner.js"></script>
+
+
+
+
+<script src="js/46-repairs.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,5 @@
+.sch-draggable{touch-action:pan-y;user-select:none;-webkit-user-select:none;position:relative}
+.sch-draggable.sch-dragging{opacity:.35}
+.sch-draggable.sch-lift{transform:scale(.98)}
+.sch-ghost-float{position:fixed;z-index:320;pointer-events:none;margin:0;opacity:.95;transform:rotate(1.2deg) scale(1.02);box-shadow:0 18px 44px rgba(20,25,60,.4);border-radius:18px}
+.sch-drop-indicator{height:52px;border:2px dashed var(--primary);background:rgba(99,102,241,.08);border-radius:18px;margin:0 0 10px}

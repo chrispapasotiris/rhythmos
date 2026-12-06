@@ -1,0 +1,19 @@
+.activity .icon{text-shadow:var(--ink-sh,0 1px 2px rgba(0,0,0,.35))!important}
+.rh-sw-icon{text-shadow:0 1px 1px rgba(0,0,0,.2)}
+.rh-grip{flex:0 0 auto;width:34px;height:34px;display:grid;place-items:center;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--muted);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;font-size:.95rem;line-height:1;padding:0}
+.rh-grip:active{cursor:grabbing;color:var(--primary)}
+.card.activity.rh-dragging{opacity:.94;transform:scale(1.015);box-shadow:0 18px 40px rgba(0,0,0,.28);z-index:6}
+.rh-sortbar{display:flex;gap:6px;flex-wrap:wrap}
+.rh-sortbar button{padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted);font:700 .7rem system-ui,sans-serif;cursor:pointer}
+.rh-sortbar button:hover{background:rgba(99,102,241,.14);color:var(--text)}
+.rh-cb{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;font-size:.74rem;color:var(--muted);cursor:pointer}
+.rh-cb input{width:17px;height:17px;accent-color:var(--primary);margin:0}
+.rh-bulk-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
+.rh-bulk-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding:9px 11px;border-radius:12px;background:var(--soft);border:1px solid var(--line)}
+.rh-bulk-bar span{font-size:.76rem;font-weight:700;flex:1;min-width:88px}
+.rh-bulk-bar button{padding:8px 11px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);font:700 .74rem system-ui,sans-serif;cursor:pointer}
+.rh-bulk-bar button.d{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 35%,transparent)}
+.rh-log-row{align-items:center;gap:9px}
+.rh-undo-row{display:flex;align-items:center;gap:9px;margin-top:10px;padding:9px 11px;border-radius:12px;background:color-mix(in srgb,var(--success) 12%,transparent);border:1px solid color-mix(in srgb,var(--success) 32%,transparent)}
+.rh-undo-row span{flex:1;font-size:.76rem;line-height:1.35}
+.rh-undo-row button{padding:7px 11px;border-radius:9px;border:0;background:var(--success);color:#fff;font:700 .74rem system-ui,sans-serif;cursor:pointer;flex:0 0 auto}

@@ -1,0 +1,17 @@
+.hero-stats.rh-3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.hero-stats.rh-3 .stat-box{padding:9px 10px}
+.hero-stats.rh-3 .stat-box strong{font-size:.95rem}
+.hero-stats.rh-3 .stat-box span{font-size:.64rem}
+#rh-nums-card{display:none!important}
+.card.rh-urgent{border-left:3px solid var(--danger)}
+.card.rh-watch{border-left:3px solid var(--warn)}
+.rh-step{display:flex;align-items:center;gap:6px}
+.rh-step input{flex:1;min-width:0;text-align:center}
+.rh-step-btn{width:38px;height:38px;flex:0 0 auto;border:1px solid var(--line);background:var(--soft);color:var(--text);border-radius:var(--r-control,12px);font:700 1.05rem system-ui,sans-serif;cursor:pointer;display:grid;place-items:center;padding:0}
+.rh-step-btn:hover{background:rgba(99,102,241,.14)}
+.rh-step-btn:active{transform:scale(.93)}
+.rh-hist-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}
+.rh-hist-nav>div{text-align:center;flex:1;min-width:0}
+.rh-hist-nav strong{display:block;font-size:.9rem}
+.rh-hist-nav small{display:block;color:var(--muted);font-size:.7rem;margin-top:2px}
+.rh-hist-nav .btn{padding:8px 14px;font-size:1rem}

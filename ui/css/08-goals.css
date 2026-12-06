@@ -1,0 +1,6 @@
+.rh-gn{display:flex;flex-direction:column;gap:6px;margin:10px 0 4px}
+.rh-gn-row{display:flex;align-items:center;gap:10px;font-size:.86rem}
+.rh-gn-label{flex:0 0 62px;font-size:.68rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.rh-gn-row strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rh-gn-time{flex:0 0 auto;font-variant-numeric:tabular-nums;color:var(--muted);font-size:.78rem}
+.rh-g-label{font-size:.68rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:12px 0 6px}

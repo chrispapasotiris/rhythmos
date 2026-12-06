@@ -1,0 +1,14 @@
+#healthBreakBar{position:fixed!important;left:14px!important;right:14px!important;margin:0 auto!important;width:auto!important;max-width:402px!important;transform:none;bottom:calc(174px + env(safe-area-inset-bottom))!important;z-index:180;background:var(--card);border:1px solid var(--card-border);border-radius:20px!important;box-shadow:0 18px 44px rgba(10,14,30,.42)!important;padding:14px;display:none}
+#healthBreakBar.on{display:block;animation:hbIn .26s ease both}
+@keyframes hbIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+html.compact #healthBreakBar{bottom:calc(160px + env(safe-area-inset-bottom))!important;padding:12px}
+.hb-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.hb-title{font-weight:700;font-size:.95rem}
+.hb-sub{color:var(--muted);font-size:.76rem;margin-top:3px;line-height:1.35}
+.hb-time{font-size:1.5rem;font-weight:700;font-variant-numeric:tabular-nums;color:var(--primary);white-space:nowrap}
+.hb-track{height:6px;border-radius:999px;background:var(--track);overflow:hidden;margin:10px 0}
+.hb-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--primary),var(--success));width:0;transition:width 1s linear}
+#rhAlarmGlow{position:fixed;inset:0;pointer-events:none;z-index:300;opacity:0;transition:opacity .18s}
+body.rh-alarming #rhAlarmGlow{opacity:1;animation:rhPulse .48s ease-in-out infinite alternate}
+@keyframes rhPulse{from{box-shadow:inset 0 0 0 3px rgba(239,68,68,.5),inset 0 0 40px rgba(239,68,68,.18)}to{box-shadow:inset 0 0 0 6px rgba(239,68,68,1),inset 0 0 90px rgba(239,68,68,.42)}}
+@media(prefers-reduced-motion:reduce){#healthBreakBar.on{animation:none}body.rh-alarming #rhAlarmGlow{animation:none;box-shadow:inset 0 0 0 5px rgba(239,68,68,.9)}}

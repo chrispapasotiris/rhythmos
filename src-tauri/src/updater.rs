@@ -1,0 +1,364 @@
+//! The ONLY network surface of Ρυθμός.
+//!
+//! Rules (fail-closed, no exceptions):
+//! 1. Explicit user consent happens in the UI before any command here runs.
+//! 2. The manifest signature (ed25519) is verified BEFORE anything is trusted.
+//! 3. The artifact SHA-256 is verified BEFORE any install handoff.
+//! 4. Hosts/redirects are allowlisted; timeouts and size caps everywhere.
+//! 5. Anti-downgrade: remote semver must be strictly greater than running.
+//! 6. Missing/mismatching hash or signature => ABORT. Never bypass.
+//! 7. Every error names the real step and URL (no generic catch-all lies).
+//!
+//! The same keypair signs distribution artifacts (scripts/sign_release.py),
+//! so distribution and update are one problem solved once.
+
+use base64::Engine;
+use ed25519_dalek::{Signature, VerifyingKey};
+use semver::Version;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::io::Write;
+use std::path::PathBuf;
+use std::time::Duration;
+
+/// Public half of the update signing key. The PRIVATE half never lives in any
+/// repo: it stays in CI secrets of the private dev repo (or offline).
+/// Generate once with: python3 scripts/ed25519.py keygen
+const PUB_KEY_B64: &str = include_str!("../keys/updater.pub");
+
+/// Release channel: GitHub Releases of the PUBLIC repo (no API key needed).
+/// Set OWNER to your real account before the first release; until then every
+/// update check fails closed with a clear message. One manifest per platform.
+#[cfg(target_os = "linux")]
+const MANIFEST_FILE: &str = "latest-linux.json";
+#[cfg(target_os = "windows")]
+const MANIFEST_FILE: &str = "latest-windows.json";
+#[cfg(target_os = "android")]
+const MANIFEST_FILE: &str = "latest-android.json";
+#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "android")))]
+const MANIFEST_FILE: &str = "latest.json";
+const MANIFEST_URL: &str =
+    concat!("https://github.com/OWNER/rhythmos/releases/latest/download/", MANIFEST_FILE);
+
+const ALLOWED_HOSTS: [&str; 3] = [
+    "github.com",
+    "objects.githubusercontent.com",
+    "release-assets.githubusercontent.com",
+];
+const MAX_MANIFEST_BYTES: u64 = 64 * 1024;
+const MAX_ARTIFACT_BYTES: u64 = 256 * 1024 * 1024;
+const MAX_REDIRECTS: usize = 4;
+
+#[derive(Debug, thiserror::Error)]
+pub enum UpdateError {
+    #[error("update channel not configured: set MANIFEST_URL to your public repo")]
+    NotConfigured,
+    #[error("public key invalid or placeholder: {0}")]
+    BadKey(String),
+    #[error("step={step} url={url}: {detail}")]
+    Step { step: String, url: String, detail: String },
+    #[error("signature verification FAILED for manifest (aborting, no bypass)")]
+    BadSignature,
+    #[error("checksum MISMATCH: expected {expected}, got {got} (aborting, no bypass)")]
+    BadChecksum { expected: String, got: String },
+    #[error("downgrade blocked: remote {remote} <= running {running}")]
+    Downgrade { remote: String, running: String },
+    #[error("host not allowlisted: {0}")]
+    BadHost(String),
+    #[error("{0}")]
+    Other(String),
+}
+
+impl From<UpdateError> for String {
+    fn from(e: UpdateError) -> String {
+        e.to_string()
+    }
+}
+
+#[derive(Deserialize, Clone)]
+pub struct Manifest {
+    pub version: String,
+    #[serde(default)]
+    pub notes: String,
+    pub url: String,
+    pub sha256: String,
+    /// base64 ed25519 signature over signed_payload(&manifest)
+    pub signature: String,
+}
+
+#[derive(Serialize)]
+pub struct UpdateInfo {
+    pub available: bool,
+    pub version: String,
+    pub notes: String,
+}
+
+#[derive(Serialize)]
+pub struct InstallResult {
+    pub message: String,
+    pub staged_path: String,
+}
+
+/// Canonical bytes that the release signer signs. Changing this format is a
+/// breaking change: bump the prefix and keep old verifiers able to reject.
+pub fn signed_payload(m: &Manifest) -> Vec<u8> {
+    format!("rhythmos-update-v1\n{}\n{}\n{}", m.version, m.url, m.sha256).into_bytes()
+}
+
+pub fn verifying_key() -> Result<VerifyingKey, UpdateError> {
+    let raw = base64::engine::general_purpose::STANDARD
+        .decode(PUB_KEY_B64.trim())
+        .map_err(|e| UpdateError::BadKey(e.to_string()))?;
+    let arr: [u8; 32] = raw
+        .try_into()
+        .map_err(|_| UpdateError::BadKey("expected 32 bytes".into()))?;
+    VerifyingKey::from_bytes(&arr).map_err(|e| UpdateError::BadKey(e.to_string()))
+}
+
+pub fn verify_manifest(m: &Manifest) -> Result<(), UpdateError> {
+    let key = verifying_key()?;
+    let sig_bytes = base64::engine::general_purpose::STANDARD
+        .decode(m.signature.trim())
+        .map_err(|_| UpdateError::BadSignature)?;
+    let sig = Signature::from_slice(&sig_bytes).map_err(|_| UpdateError::BadSignature)?;
+    key.verify_strict(&signed_payload(m), &sig)
+        .map_err(|_| UpdateError::BadSignature)
+}
+
+fn host_allowed(url: &str) -> Result<(), UpdateError> {
+    let parsed = reqwest::Url::parse(url).map_err(|e| UpdateError::Other(e.to_string()))?;
+    if parsed.scheme() != "https" {
+        return Err(UpdateError::BadHost(format!("scheme {}", parsed.scheme())));
+    }
+    let host = parsed.host_str().unwrap_or("");
+    if ALLOWED_HOSTS.contains(&host) {
+        Ok(())
+    } else {
+        Err(UpdateError::BadHost(host.to_string()))
+    }
+}
+
+fn client() -> Result<reqwest::Client, UpdateError> {
+    let redirects = reqwest::redirect::Policy::custom(|attempt| {
+        if attempt.previous().len() >= MAX_REDIRECTS {
+            return attempt.error("too many redirects");
+        }
+        match host_allowed(attempt.url().as_str()) {
+            Ok(()) => attempt.follow(),
+            Err(e) => attempt.error(e.to_string()),
+        }
+    });
+    reqwest::Client::builder()
+        .redirect(redirects)
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(120))
+        .user_agent(concat!("Rhythmos/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .map_err(|e| UpdateError::Other(e.to_string()))
+}
+
+async fn fetch_manifest() -> Result<Manifest, UpdateError> {
+    if MANIFEST_URL.contains("OWNER") {
+        return Err(UpdateError::NotConfigured);
+    }
+    host_allowed(MANIFEST_URL)?;
+    let cli = client()?;
+    let resp = cli
+        .get(MANIFEST_URL)
+        .send()
+        .await
+        .map_err(|e| UpdateError::Step { step: "fetch-manifest".into(), url: MANIFEST_URL.into(), detail: e.to_string() })?;
+    if !resp.status().is_success() {
+        return Err(UpdateError::Step { step: "fetch-manifest".into(), url: MANIFEST_URL.into(), detail: format!("HTTP {}", resp.status()) });
+    }
+    let bytes = resp
+        .bytes()
+        .await
+        .map_err(|e| UpdateError::Step { step: "read-manifest".into(), url: MANIFEST_URL.into(), detail: e.to_string() })?;
+    if bytes.len() as u64 > MAX_MANIFEST_BYTES {
+        return Err(UpdateError::Step { step: "read-manifest".into(), url: MANIFEST_URL.into(), detail: "manifest exceeds size cap".into() });
+    }
+    let m: Manifest = serde_json::from_slice(&bytes)
+        .map_err(|e| UpdateError::Step { step: "parse-manifest".into(), url: MANIFEST_URL.into(), detail: e.to_string() })?;
+    verify_manifest(&m)?; // signature BEFORE trusting any field
+    Ok(m)
+}
+
+fn running_version() -> Version {
+    Version::parse(env!("CARGO_PKG_VERSION")).expect("CARGO_PKG_VERSION is semver")
+}
+
+fn anti_downgrade(remote: &str) -> Result<Version, UpdateError> {
+    let r = Version::parse(remote).map_err(|e| UpdateError::Other(format!("remote version not semver: {e}")))?;
+    let cur = running_version();
+    if r <= cur {
+        return Err(UpdateError::Downgrade { remote: r.to_string(), running: cur.to_string() });
+    }
+    Ok(r)
+}
+
+#[tauri::command]
+pub async fn check_update() -> Result<UpdateInfo, String> {
+    let m = fetch_manifest().await.map_err(String::from)?;
+    let newer = match anti_downgrade(&m.version) {
+        Ok(v) => v,
+        Err(UpdateError::Downgrade { .. }) => {
+            return Ok(UpdateInfo { available: false, version: m.version, notes: m.notes });
+        }
+        Err(e) => return Err(e.into()),
+    };
+    Ok(UpdateInfo { available: true, version: newer.to_string(), notes: m.notes })
+}
+
+#[tauri::command]
+pub async fn install_update(app: tauri::AppHandle) -> Result<InstallResult, String> {
+    install_update_inner(&app).await.map_err(String::from)
+}
+
+async fn install_update_inner(app: &tauri::AppHandle) -> Result<InstallResult, UpdateError> {
+    use tauri::Manager;
+    let m = fetch_manifest().await?;
+    let remote = anti_downgrade(&m.version)?;
+    host_allowed(&m.url)?;
+
+    let data = app.path().app_data_dir().map_err(|e| UpdateError::Other(e.to_string()))?;
+    let staging = data.join("update-staging").join(remote.to_string());
+    std::fs::create_dir_all(&staging).map_err(|e| UpdateError::Other(e.to_string()))?;
+    let fname = m.url.rsplit('/').next().unwrap_or("update.bin");
+    let dest: PathBuf = staging.join(fname);
+
+    // stream with hard size cap
+    let cli = client()?;
+    let mut resp = cli.get(&m.url).send().await.map_err(|e| UpdateError::Step { step: "fetch-artifact".into(), url: m.url.clone(), detail: e.to_string() })?;
+    if !resp.status().is_success() {
+        return Err(UpdateError::Step { step: "fetch-artifact".into(), url: m.url.clone(), detail: format!("HTTP {}", resp.status()) });
+    }
+    let mut file = std::fs::File::create(&dest).map_err(|e| UpdateError::Other(e.to_string()))?;
+    let mut hasher = Sha256::new();
+    let mut total: u64 = 0;
+    while let Some(chunk) = resp.chunk().await.map_err(|e| UpdateError::Step { step: "read-artifact".into(), url: m.url.clone(), detail: e.to_string() })? {
+        total += chunk.len() as u64;
+        if total > MAX_ARTIFACT_BYTES {
+            let _ = std::fs::remove_file(&dest);
+            return Err(UpdateError::Step { step: "read-artifact".into(), url: m.url.clone(), detail: "artifact exceeds size cap".into() });
+        }
+        hasher.update(&chunk);
+        file.write_all(&chunk).map_err(|e| UpdateError::Other(e.to_string()))?;
+    }
+    file.sync_all().map_err(|e| UpdateError::Other(e.to_string()))?;
+    let got = hex::encode(hasher.finalize());
+    if got != m.sha256.to_lowercase() {
+        let _ = std::fs::remove_file(&dest);
+        return Err(UpdateError::BadChecksum { expected: m.sha256.clone(), got });
+    }
+
+    // Verified. Keep the previous verified artifact for rollback, then hand off.
+    let prev = data.join("update-staging").join("previous");
+    let _ = std::fs::create_dir_all(&prev);
+    if let Ok(entries) = std::fs::read_dir(&prev) {
+        for e in entries.flatten() {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+    let _ = std::fs::copy(&dest, prev.join(fname));
+    let _ = std::fs::write(prev.join("VERSION"), remote.to_string());
+
+    handoff(&dest)
+}
+
+/// Platform install handoff. The artifact is ALREADY verified at this point.
+/// Failures surface the real reason; nothing is silently skipped.
+fn handoff(dest: &std::path::Path) -> Result<InstallResult, UpdateError> {
+    let p = dest.display().to_string();
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new(dest)
+            .arg("/PASSIVE")
+            .spawn()
+            .map_err(|e| UpdateError::Step { step: "spawn-installer".into(), url: p.clone(), detail: e.to_string() })?;
+        return Ok(InstallResult { message: "Η εγκατάσταση ξεκίνησε. Η εφαρμογή θα κλείσει και θα ανοίξει ξανά ενημερωμένη.".into(), staged_path: p });
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let status = std::process::Command::new("pkexec")
+            .arg("dpkg")
+            .arg("-i")
+            .arg(dest)
+            .status();
+        match status {
+            Ok(s) if s.success() => {
+                return Ok(InstallResult { message: "Η ενημέρωση εγκαταστάθηκε. Κάνε επανεκκίνηση της εφαρμογής.".into(), staged_path: p });
+            }
+            Ok(s) => {
+                return Err(UpdateError::Step { step: "dpkg".into(), url: p.clone(), detail: format!("exit {s}") });
+            }
+            Err(e) => {
+                return Err(UpdateError::Step { step: "pkexec".into(), url: p.clone(), detail: format!("{e} — το επαληθευμένο πακέτο μένει στο staged path για χειροκίνητη εγκατάσταση") });
+            }
+        }
+    }
+    #[cfg(target_os = "android")]
+    {
+        // APK install goes through the system package installer (user confirms).
+        // Wired via the Android side; until verified on a real device we fail
+        // closed with the verified artifact left staged.
+        return Err(UpdateError::Step { step: "android-handoff".into(), url: p, detail: "device install handoff not yet verified on hardware; artifact staged and verified".into() });
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "android")))]
+    {
+        let _ = dest;
+        Err(UpdateError::Other("unsupported platform for install handoff".into()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ed25519_dalek::{Signer, SigningKey};
+
+    fn test_manifest(key: &SigningKey) -> Manifest {
+        let mut m = Manifest {
+            version: "99.0.0".into(),
+            notes: "test".into(),
+            url: "https://github.com/OWNER/rhythmos/releases/download/v99/rhythmos.deb".into(),
+            sha256: "0".repeat(64),
+            signature: String::new(),
+        };
+        let sig = key.sign(&signed_payload(&m));
+        m.signature = base64::engine::general_purpose::STANDARD.encode(sig.to_bytes());
+        m
+    }
+
+    #[test]
+    fn payload_is_stable() {
+        let m = Manifest { version: "1.2.3".into(), notes: String::new(), url: "u".into(), sha256: "s".into(), signature: String::new() };
+        assert_eq!(signed_payload(&m), b"rhythmos-update-v1\n1.2.3\nu\ns");
+    }
+
+    #[test]
+    fn tampered_manifest_rejected() {
+        let key = SigningKey::generate(&mut rand::rngs::OsRng);
+        let mut m = test_manifest(&key);
+        // signature made over original payload; tamper a field afterwards
+        m.sha256 = "f".repeat(64);
+        let vk = key.verifying_key();
+        let sig_bytes = base64::engine::general_purpose::STANDARD.decode(&m.signature).unwrap();
+        let sig = Signature::from_slice(&sig_bytes).unwrap();
+        assert!(vk.verify_strict(&signed_payload(&m), &sig).is_err());
+    }
+
+    #[test]
+    fn downgrade_blocked() {
+        assert!(matches!(anti_downgrade("0.0.1"), Err(UpdateError::Downgrade { .. })));
+        assert!(matches!(anti_downgrade(env!("CARGO_PKG_VERSION")), Err(UpdateError::Downgrade { .. })));
+        assert!(anti_downgrade("99.0.0").is_ok());
+    }
+
+    #[test]
+    fn hosts_allowlisted() {
+        assert!(host_allowed("https://github.com/a/b/releases/latest/download/latest.json").is_ok());
+        assert!(host_allowed("https://objects.githubusercontent.com/x").is_ok());
+        assert!(host_allowed("https://evil.example/x").is_err());
+        assert!(host_allowed("http://github.com/x").is_err()); // no plain http
+    }
+}

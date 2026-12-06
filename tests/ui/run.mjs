@@ -1,0 +1,71 @@
+// Ρυθμός — UI tests that actually run (node, no browser needed).
+// Run: node tests/ui/run.mjs
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import vm from 'node:vm';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const UI = path.join(ROOT, 'ui');
+let failures = 0;
+const ok = (name, cond, extra = '') => {
+  if (cond) console.log('PASS', name);
+  else { failures++; console.error('FAIL', name, extra); }
+};
+
+// 1. every JS file parses
+const jsDir = path.join(UI, 'js');
+for (const f of readdirSync(jsDir).filter(f => f.endsWith('.js'))) {
+  const r = spawnSync(process.execPath, ['--check', path.join(jsDir, f)], { encoding: 'utf8' });
+  ok(`syntax ${f}`, r.status === 0, r.stderr);
+}
+
+// 2. offline-first invariants: no CDN, no service worker, no remote code
+const html = readFileSync(path.join(UI, 'index.html'), 'utf8');
+ok('no CDN references', !/cdn\.jsdelivr|unpkg|googleapis/.test(html));
+ok('no service worker registration', !/serviceWorker/.test(html));
+ok('no manifest.webmanifest link', !/manifest\.webmanifest/.test(html));
+let allJs = '';
+for (const f of readdirSync(jsDir)) allJs += readFileSync(path.join(jsDir, f), 'utf8');
+ok('no document.write', !allJs.includes('document.write'));
+ok('no sw.js / good/ machinery', !/sw\.js|good\/index/.test(allJs));
+ok('no eval / new Function', !/\beval\(|new Function\(/.test(allJs));
+const urls = allJs.match(/https?:\/\/[^"'\s)<>]+/g) || [];
+const nonSvg = urls.filter(u => !u.startsWith('http://www.w3.org'));
+ok('no external URLs in JS', nonSvg.length === 0, nonSvg.join(','));
+
+// 3. themes: exactly the 7 flat ones, worlds removed
+const themes = readFileSync(path.join(jsDir, '22-themes.js'), 'utf8');
+const rhBlock = themes.slice(themes.indexOf('var RH_THEMES=['), themes.indexOf('];', themes.indexOf('var RH_THEMES=[')));
+const ids = [...rhBlock.matchAll(/\{id:'([a-z0-9]+)',n:'/g)].map(m => m[1]);
+ok('7 flat themes', ids.length === 7 && ids.join(',') === 'light,paper,nature,butterflies,blue,dusk,dark', ids.join(','));
+ok('world3d/blackhole gone from themes', !/world3d|blackhole/.test(themes));
+ok('single theme group', !/Κόσμοι/.test(themes));
+
+// 4. repairs module restores the dead-block functions
+const repairs = readFileSync(path.join(jsDir, '46-repairs.js'), 'utf8');
+for (const fn of ['sleepSleep', 'sleepCardHTML', 'logDel', 'rateDay', 'setExam', 'examCardHTML']) {
+  ok(`repairs define ${fn}`, repairs.includes(`function ${fn}(`));
+}
+
+// 5. import guard behaves (run the real module in a sandbox)
+const stab = readFileSync(path.join(jsDir, '41-stability.js'), 'utf8');
+const ctx = { window: {}, console };
+vm.createContext(ctx);
+vm.runInContext(stab, ctx);
+const good = { logs: [{ type: 'fixed', id: 'a', start: 1, end: 2, dur: 1 }], fixedDefs: [], monthlyDefs: [], courses: [], reminders: [] };
+ok('guard accepts good backup', ctx.rhValidateBackup(good).ok === true);
+ok('guard rejects missing arrays', ctx.rhValidateBackup({ logs: [] }).ok === false);
+ok('guard rejects bad log times', ctx.rhValidateBackup({ ...good, logs: [{ type: 'fixed', id: 'a', start: 'x', end: 2, dur: 1 }] }).ok === false);
+ok('guard rejects giant string', ctx.rhValidateBackup({ ...good, note: 'x'.repeat(20001) }).ok === false);
+ok('guard rejects non-finite number', ctx.rhValidateBackup({ ...good, logs: [{ type: 'fixed', id: 'a', start: 1, end: 2, dur: null }] }).ok === false);
+
+// 6. audio placeholders documented
+ok('audio README present', existsSync(path.join(UI, 'audio', 'README.md')));
+
+// 7. fonts vendored
+ok('fonts vendored', existsSync(path.join(UI, 'fonts', 'roboto-greek-400.css')) && existsSync(path.join(UI, 'fonts', 'roboto-greek-400-normal.woff2')));
+
+console.log(failures === 0 ? '\nALL UI TESTS PASSED' : `\n${failures} FAILURE(S)`);
+process.exit(failures === 0 ? 0 : 1);
