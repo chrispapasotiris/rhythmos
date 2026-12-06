@@ -129,10 +129,7 @@ fn read_request(stream: &mut TcpStream) -> Result<(String, Vec<u8>), (String, St
             break;
         }
         if buf.len() > MAX_HEADERS {
-            return Err((
-                "431 Request Header Fields Too Large".into(),
-                "{\"error\":\"headers\"}".into(),
-            ));
+            return Err(("431 Request Header Fields Too Large".into(), "{\"error\":\"headers\"}".into()));
         }
         match stream.read(&mut chunk) {
             Ok(0) => return Err(("400 Bad Request".into(), "{\"error\":\"eof\"}".into())),
@@ -147,10 +144,7 @@ fn read_request(stream: &mut TcpStream) -> Result<(String, Vec<u8>), (String, St
     let method = parts.next().unwrap_or("");
     let path = parts.next().unwrap_or("").to_string();
     if method != "POST" {
-        return Err((
-            "405 Method Not Allowed".into(),
-            "{\"error\":\"method\"}".into(),
-        ));
+        return Err(("405 Method Not Allowed".into(), "{\"error\":\"method\"}".into()));
     }
     let mut len: Option<usize> = None;
     for l in lines {
@@ -160,17 +154,9 @@ fn read_request(stream: &mut TcpStream) -> Result<(String, Vec<u8>), (String, St
             }
         }
     }
-    let len = len.ok_or_else(|| {
-        (
-            "411 Length Required".into(),
-            "{\"error\":\"length\"}".to_string(),
-        )
-    })?;
+    let len = len.ok_or_else(|| ("411 Length Required".into(), "{\"error\":\"length\"}".to_string()))?;
     if len > MAX_BODY {
-        return Err((
-            "413 Payload Too Large".into(),
-            "{\"error\":\"oversize\"}".into(),
-        ));
+        return Err(("413 Payload Too Large".into(), "{\"error\":\"oversize\"}".into()));
     }
     let mut body = buf[header_end..].to_vec();
     while body.len() < len {
@@ -180,10 +166,7 @@ fn read_request(stream: &mut TcpStream) -> Result<(String, Vec<u8>), (String, St
             Err(_) => break,
         }
         if body.len() > MAX_BODY {
-            return Err((
-                "413 Payload Too Large".into(),
-                "{\"error\":\"oversize\"}".into(),
-            ));
+            return Err(("413 Payload Too Large".into(), "{\"error\":\"oversize\"}".into()));
         }
     }
     if body.len() != len {
@@ -256,7 +239,7 @@ fn serve_one(mut stream: TcpStream) {
         return;
     }
     let reply_plain = if incoming == state {
-        "{\"identical\":true}".to_string()
+        "{\"IDENTICAL\":true}".to_string()
     } else {
         serde_json::json!({ "state": serde_json::from_str::<serde_json::Value>(&state).unwrap() })
             .to_string()
@@ -264,11 +247,7 @@ fn serve_one(mut stream: TcpStream) {
     let (n2, ct2) = match seal(&key, reply_plain.as_bytes()) {
         Ok(v) => v,
         Err(_) => {
-            http_reply(
-                &mut stream,
-                "500 Internal Server Error",
-                "{\"error\":\"seal\"}",
-            );
+            http_reply(&mut stream, "500 Internal Server Error", "{\"error\":\"seal\"}");
             return;
         }
     };
@@ -289,22 +268,19 @@ pub fn sync_host_start(state_json: String) -> Result<HostInfo, String> {
     if state_json.len() > MAX_BODY {
         return Err("Το state ξεπερνά το όριο των 8 MB.".into());
     }
-    serde_json::from_str::<serde_json::Value>(&state_json)
-        .map_err(|_| "Μη έγκυρο state JSON.".to_string())?;
+    serde_json::from_str::<serde_json::Value>(&state_json).map_err(|_| "Μη έγκυρο state JSON.".to_string())?;
     let ip = lan_ip()?;
     let listener = TcpListener::bind(("0.0.0.0", 0)).map_err(|e| format!("bind: {e}"))?;
-    let port = listener
-        .local_addr()
-        .map_err(|e| format!("addr: {e}"))?
-        .port();
+    let port = listener.local_addr().map_err(|e| format!("addr: {e}"))?.port();
     let mut tb = [0u8; 24];
     rand::thread_rng().fill_bytes(&mut tb);
     let token = URL_SAFE_NO_PAD.encode(tb);
     let expires = now_ms() + TTL_SECS * 1000;
     let envelope = format!(
         "{PREFIX}{}",
-        URL_SAFE_NO_PAD
-            .encode(serde_json::json!({"v":1,"h":ip,"p":port,"t":token,"e":expires}).to_string())
+        URL_SAFE_NO_PAD.encode(
+            serde_json::json!({"v":1,"h":ip,"p":port,"t":token,"e":expires}).to_string()
+        )
     );
     let worker = listener.try_clone().map_err(|e| format!("clone: {e}"))?;
     {
@@ -328,7 +304,13 @@ pub fn sync_host_start(state_json: String) -> Result<HostInfo, String> {
                 }
             }
             match worker.accept() {
-                Ok((stream, _peer)) => {
+                Ok((stream, peer)) => {
+                    // brief: source host must be RFC1918 (local-only service)
+                    if !is_rfc1918(&peer.ip().to_string()) {
+                        let mut s = stream;
+                        http_reply(&mut s, "403 Forbidden", "{\"error\":\"non-local-peer\"}");
+                        continue;
+                    }
                     serve_one(stream);
                     break; // single-use listener
                 }
@@ -371,11 +353,7 @@ fn parse_envelope(env: &str) -> Result<(String, u16, String), String> {
     if v.get("v").and_then(|x| x.as_u64()) != Some(1) {
         return Err("Ασυμβίβαστη έκδοση sync.".into());
     }
-    let h = v
-        .get("h")
-        .and_then(|x| x.as_str())
-        .unwrap_or("")
-        .to_string();
+    let h = v.get("h").and_then(|x| x.as_str()).unwrap_or("").to_string();
     if !is_rfc1918(&h) {
         return Err("Μη τοπική διεύθυνση — απορρίφθηκε.".into());
     }
@@ -383,17 +361,8 @@ fn parse_envelope(env: &str) -> Result<(String, u16, String), String> {
     if !(1024..=65535).contains(&p) {
         return Err("Μη έγκυρη θύρα.".into());
     }
-    let t = v
-        .get("t")
-        .and_then(|x| x.as_str())
-        .unwrap_or("")
-        .to_string();
-    if t.len() < 32
-        || t.len() > 128
-        || !t
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
-    {
+    let t = v.get("t").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    if t.len() < 32 || t.len() > 128 || !t.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_') {
         return Err("Μη έγκυρο token.".into());
     }
     let e = v.get("e").and_then(|x| x.as_u64()).unwrap_or(0);
@@ -410,8 +379,7 @@ pub fn sync_client_push(envelope: String, state_json: String) -> Result<String, 
     if state_json.len() > MAX_BODY {
         return Err("Το state ξεπερνά το όριο των 8 MB.".into());
     }
-    serde_json::from_str::<serde_json::Value>(&state_json)
-        .map_err(|_| "Μη έγκυρο state JSON.".to_string())?;
+    serde_json::from_str::<serde_json::Value>(&state_json).map_err(|_| "Μη έγκυρο state JSON.".to_string())?;
     let mut salt = [0u8; 16];
     rand::thread_rng().fill_bytes(&mut salt);
     let key = derive_key(&t, &salt);
@@ -433,17 +401,13 @@ pub fn sync_client_push(envelope: String, state_json: String) -> Result<String, 
         .send()
         .map_err(|e| format!("Σύνδεση απέτυχε ({e}). Αν μπλοκάρει firewall, άλλαξε ρόλο."))?;
     if !resp.status().is_success() {
-        return Err(format!(
-            "Ο peer απάντησε HTTP {} — δοκίμασε νέο QR.",
-            resp.status().as_u16()
-        ));
+        return Err(format!("Ο peer απάντησε HTTP {} — δοκίμασε νέο QR.", resp.status().as_u16()));
     }
     let txt = resp.text().map_err(|e| format!("read: {e}"))?;
     if txt.len() > MAX_BODY {
         return Err("oversize".into());
     }
-    let v: serde_json::Value =
-        serde_json::from_str(&txt).map_err(|_| "Μη έγκυρη απόκριση peer.".to_string())?;
+    let v: serde_json::Value = serde_json::from_str(&txt).map_err(|_| "Μη έγκυρη απόκριση peer.".to_string())?;
     let nonce = b64d(v.get("nonce").and_then(|x| x.as_str()).unwrap_or(""))?;
     let ct = b64d(v.get("ct").and_then(|x| x.as_str()).unwrap_or(""))?;
     let plain = open(&key, &nonce, &ct)?;

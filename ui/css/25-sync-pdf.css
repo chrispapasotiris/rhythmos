@@ -38,3 +38,8 @@
 .pd-thumb.deleted{opacity:.35}
 .pd-del{position:absolute;top:5px;right:5px;width:22px;height:22px;border-radius:7px;border:0;background:rgba(220,38,38,.9);color:#fff;cursor:pointer;font-size:.65rem}
 .pd-ops{display:flex;gap:4px;align-items:center;justify-content:center;padding:6px}
+.sync-btn{width:40px;height:40px;border-radius:14px;border:1px solid var(--card-border);background:var(--card);color:var(--primary);display:grid;place-items:center;cursor:pointer;transition:transform .2s;flex:0 0 auto}
+.sync-btn:active{transform:scale(.94)}
+.sync-btn svg{width:21px;height:21px}
+html.compact .sync-btn{width:36px;height:36px;border-radius:12px}
+html.compact .sync-btn svg{width:18px;height:18px}

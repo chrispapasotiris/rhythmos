@@ -3,7 +3,7 @@
    από τον native listener (Rust), ποτέ μέσα στο QR. jsQR + qrcode-generator vendored. */
 (function(){
 'use strict';
-var root=null,stream=null,raf=0,lastScan=0,pollTimer=0,hostInfo=null;
+var root=null,stream=null,raf=0,lastScan=0,pollTimer=0,hostInfo=null,lastData='';
 function el(id){return document.getElementById(id);}
 function toast(m){if(typeof window.toast==='function')window.toast(m);else if(typeof window.showToast==='function')window.showToast(m);}
 function invoke(cmd,args){return window.__TAURI__.core.invoke(cmd,args);}
@@ -31,6 +31,7 @@ function hostView(){
     +'<div class="sy-qr" id="syQr"></div>'
     +'<p class="sy-note" id="syExp"></p>'
     +'<p class="sy-note">Ανέβασε τη φωτεινότητα της οθόνης στο μέγιστο για καλύτερη σάρωση.</p>'
+    +'<p class="sy-note">Κράτα την οθόνη ανοιχτή και την εφαρμογή στο προσκήνιο όσο περιμένεις σκανάρισμα.</p>'
     +'<div class="sy-actions"><button type="button" class="btn btn-ghost" id="syCancel">Ακύρωση</button></div>';
   el('syCancel').onclick=close;
   invoke('sync_host_start',{stateJson:JSON.stringify(window.state)}).then(function(info){
@@ -83,8 +84,12 @@ function scanView(){
     var tr=stream.getVideoTracks()[0];
     tr.applyConstraints({advanced:[{torch:true}]}).catch(function(){toast('Ο φακός δεν υποστηρίζεται εδώ.');});
   };
-  navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false}).then(function(s){
+  navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false}).then(function(s){
     stream=s;
+    var tr0=s.getVideoTracks()[0];
+    if(tr0&&tr0.applyConstraints)tr0.applyConstraints({advanced:[{focusMode:'manual',focusDistance:0.72}]}).catch(function(){
+      tr0.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(function(){});
+    });
     var v=el('syVideo');v.srcObject=s;v.play();
     var cv=document.createElement('canvas');
     var loop=function(ts){
@@ -96,7 +101,7 @@ function scanView(){
       var cx=cv.getContext('2d');cx.drawImage(v,0,0);
       var d=cx.getImageData(0,0,cv.width,cv.height);
       var r=window.jsQR(d.data,cv.width,cv.height,{inversionAttempts:'attemptBoth'});
-      if(r&&r.data)gotEnvelope(r.data);
+      if(r&&r.data&&r.data!==lastData){lastData=r.data;gotEnvelope(r.data);}
     };
     raf=requestAnimationFrame(loop);
   }).catch(function(){
@@ -112,12 +117,12 @@ function gotEnvelope(text){
   body.innerHTML='<p class="sy-note">Σύνδεση με '+env.h+'…</p>';
   window.rhSync.push(text,JSON.stringify(window.state)).then(function(respTxt){
     var resp=JSON.parse(respTxt);
-    if(resp.identical){close();toast('Οι δύο συσκευές έχουν ήδη ίδια δεδομένα.');return;}
+    if(resp.IDENTICAL){close();toast('Οι δύο συσκευές έχουν ήδη ίδια δεδομένα.');return;}
     var merged=window.rhSync.merge(window.state,resp.state);
     window.state=merged;saveState();render();
     close();toast('Συγχρονίστηκε με τη άλλη συσκευή.');
   }).catch(function(e){
-    body.innerHTML='<p class="sy-err">'+String(e&&e.message||e)+'</p><div class="sy-actions"><button type="button" class="btn btn-ghost" id="syBack4">Πίσω</button></div>';
+    body.innerHTML='<p class="sy-err">'+String(e&&e.message||e)+'</p><p class="sy-note">Αν οι συσκευές δεν βλέπονται μεταξύ τους (AP/client isolation σε router ή hotel Wi‑Fi), δοκίμασε hotspot χωρίς router. Αν μπλοκάρει firewall, άλλαξε ρόλο.</p><div class="sy-actions"><button type="button" class="btn btn-ghost" id="syBack4">Πίσω</button></div>';
     el('syBack4').onclick=rolesView;
   });
 }
@@ -149,10 +154,10 @@ window.openSyncPanel=open;
 var gear=document.querySelector('.gear-btn');
 if(gear){
   var b=document.createElement('button');
-  b.className='gear-btn';b.id='syncBtn';
+  b.className='sync-btn';b.id='syncBtn';
   b.setAttribute('aria-label','Sync συσκευών');
   b.title='Sync συσκευών (τοπικό δίκτυο)';
-  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13"/><path d="M14 5l3 3-3 3"/><path d="M20 16H7"/><path d="M10 13l-3 3 3 3"/></svg>';
+  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 14-5"/><path d="M18 3v4h-4"/><path d="M20 12a8 8 0 0 1-14 5"/><path d="M6 21v-4h4"/></svg>';
   b.onclick=open;
   gear.parentNode.insertBefore(b,gear);
 }

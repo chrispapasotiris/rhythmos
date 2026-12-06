@@ -160,6 +160,10 @@ ok('shell does not swallow header', /pointer-events:none/.test(readFileSync(path
 ok('toolbar injection tab-gated', /if\(currentTab!=='activities'\)return;/.test(readFileSync(path.join(jsDir,'27-polish.js'),'utf8')));
 ok('pdf editor viewer present', /pagesView/.test(pd) && /pdfjsLib/.test(pd) && /pd-grid/.test(readFileSync(path.join(UI,'css','25-sync-pdf.css'),'utf8')) && idxHtml.includes('vendor/pdfjs-3.11.174.min.js'));
 ok('compact scanner toolbar, neutral Τέλος', /sc-mode/.test(scanner) && !/sc-btn pri" id="scDone/.test(scanner));
+ok('sync button own class, gear menu untouched', /className='sync-btn'/.test(sy) && !/className='gear-btn'/.test(sy));
+ok('previous sync icon restored', /M4 12a8 8 0 0 1 14-5/.test(sy));
+ok('brief contract: IDENTICAL + focus + dedupe + isolation', /resp\.IDENTICAL/.test(sy) && /focusDistance:0\.72/.test(sy) && /lastData/.test(sy) && /AP\/client isolation/.test(sy));
+ok('rust: IDENTICAL uppercase + RFC1918 peer filter', /IDENTICAL/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')) && /non-local-peer/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')));
 ok('release order sbom-prune-sums-attest-publish-postcheck', rel.indexOf('Merged SBOM') < rel.indexOf('Prune non-publishable') && rel.indexOf('Prune non-publishable') < rel.indexOf('Sign manifests') && rel.indexOf('Sign manifests') < rel.indexOf('Attest build provenance') && rel.indexOf('Attest build provenance') < rel.indexOf('Publish release') && rel.indexOf('Publish release') < rel.indexOf('Post-publish'));
 
 
