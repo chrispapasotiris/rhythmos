@@ -177,6 +177,10 @@ ok('sync invoke guarded + Orbit-like chrome', /Το sync απαιτεί native b
 ok('no stuck placeholder text', !/Δημιουργία QR/.test(sy));
 ok('offline file transfer merge', /syExpFile/.test(sy) && /rhSync\.merge\(state,obj\)/.test(sy));
 ok('client: numbered steps, cam on/off, code placeholder, sync button', /syCamStop/.test(sy) && /π\.χ\. ABCD-2345/.test(sy) && /Συγχρονισμός και των δύο συσκευών/.test(sy) && /sy-sync/.test(sy) && /sync_resolve_code/.test(sy));
+ok('toggle below overlays + opaque', /z-index:60;display:flex/.test(readFileSync(path.join(UI,'css','24-desktop.css'),'utf8')) && /background:var\(--sheet-bg\);box-shadow:0 2px 10px/.test(readFileSync(path.join(UI,'css','24-desktop.css'),'utf8')));
+ok('renderView delegates to shell (no cross-panel tangle)', /rhRenderAllPanels/.test(readFileSync(path.join(jsDir,'01-core.js'),'utf8')) && /window.rhRenderAllPanels=renderAllPanels/.test(readFileSync(path.join(jsDir,'50-desktop-shell.js'),'utf8')));
+ok('update ui: fixed popover, temp consent, pill, toast-only errors', /up-card\{height:264px/.test(readFileSync(path.join(UI,'css','25-sync-pdf.css'),'utf8')) && /withConsent/.test(up) && /up-pill/.test(readFileSync(path.join(UI,'css','25-sync-pdf.css'),'utf8')) && !/upConsent/.test(up) && !/sy-err/.test(up) && /updateBtn/.test(up));
+ok('note button focus ring removed', /\.rh-note-btn:focus,\.rh-note-btn:focus-visible\{outline:none/.test(readFileSync(path.join(UI,'css','10-budget.css'),'utf8')));
 ok('state referenced as global binding, not window.state', !/window\.state/.test(sy));
 ok('client: centered code card, icon torch, no photo/foot buttons', /sy-step-col/.test(sy) && /sy-ico/.test(sy) && !/syPhoto/.test(sy) && !/syBack2/.test(sy) && !/syCloseScan/.test(sy));
 ok('role labels say what they do', /Σκάναρε QR ή βάλε κωδικό άλλης συσκευής/.test(sy) && /Δείξε QR και κωδικό επαλήθευσης σε αυτή τη συσκευή/.test(sy));

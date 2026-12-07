@@ -157,4 +157,6 @@ if(shellOn){
 }else{
   document.body.classList.add('rh-phone');
 }
+window.rhRenderAllPanels=renderAllPanels;
+window.rhShellIsOn=function(){return shellOn;};
 })();

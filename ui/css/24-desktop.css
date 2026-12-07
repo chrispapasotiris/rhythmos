@@ -11,7 +11,7 @@ body.rh-desktop .app{max-width:none;width:100%}
 .rh-pb{flex:1;min-height:0;overflow:auto;padding:12px;overscroll-behavior:contain}
 #rhShell.rh-dragging .rh-panel{outline:2px dashed var(--primary);outline-offset:-2px}
 .rh-panel.rh-flash{box-shadow:0 0 0 3px var(--primary)}
-#rhModeToggle{position:fixed;top:8px;left:8px;z-index:9999;display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 2px 10px rgba(0,0,0,.15)}
+#rhModeToggle{position:fixed;top:8px;left:8px;z-index:60;display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--sheet-bg);box-shadow:0 2px 10px rgba(0,0,0,.15)}
 #rhModeToggle button{width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:9px;background:transparent;color:var(--muted);cursor:pointer;padding:0}
 #rhModeToggle button svg{width:17px;height:17px}
 #rhModeToggle button.on{background:var(--primary);color:#fff}

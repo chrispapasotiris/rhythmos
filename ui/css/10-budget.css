@@ -1,6 +1,7 @@
 #budgetBox{display:none!important}
 .rh-note-btn{width:40px;height:40px;border-radius:var(--r-control,12px);border:1px solid var(--card-border);background:var(--card);color:var(--muted);display:grid;place-items:center;cursor:pointer;transition:transform .18s,color .18s,background .18s;flex:0 0 auto;padding:0}
 .rh-note-btn:hover{transform:translateY(-1px)}
+.rh-note-btn:focus,.rh-note-btn:focus-visible{outline:none;box-shadow:none}
 .rh-note-btn:active{transform:scale(.94)}
 .rh-note-btn svg{width:20px;height:20px;display:block}
 .rh-note-btn.live{color:var(--primary);border-color:var(--primary)}
