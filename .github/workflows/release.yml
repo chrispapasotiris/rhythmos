@@ -132,13 +132,19 @@ jobs:
             --url-base "https://github.com/chrispapasotiris/rhythmos/releases/download/${GITHUB_REF_NAME}" \
             --notes "See tag ${GITHUB_REF_NAME}" \
             --out dist/ $(find dist -type f \( -name '*.deb' -o -name '*.exe' -o -name '*.apk' \))
-      - name: Attest build provenance (stable only)
+      - name: Attest build provenance (public repos only - GitHub limitation)
+        if: ${{ !github.event.repository.private }}
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
         with:
           subject-path: |
             dist/*.deb
             dist/*.exe
             dist/*.apk
+      - name: Provenance notice (private repo cannot store GitHub attestations)
+        if: ${{ github.event.repository.private }}
+        run: |
+          echo "::notice::GitHub artifact attestations are unavailable on user-owned private repos."
+          echo "::notice::Provenance chain here = ed25519-signed manifests + signed SHA256SUMS + CycloneDX SBOM + pinned action SHAs + this run log (commit $GITHUB_SHA)."
       - name: Mirror release to PRIVATE repo (owner-only archive, same tag)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
