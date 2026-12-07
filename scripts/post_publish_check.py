@@ -10,6 +10,8 @@ import os
 import pathlib
 import re
 import sys
+import time
+import urllib.error
 import urllib.request
 
 
@@ -18,14 +20,32 @@ def main():
     repo = os.environ["GITHUB_REPOSITORY"]
     tag = os.environ["TAG"]
     token = os.environ.get("GH_TOKEN", "")
-    url = f"https://api.github.com/repos/{repo}/releases/tags/{tag}"
-    req = urllib.request.Request(url, headers={
+    headers = {
         "User-Agent": "rhythmos-postpublish",
         "Accept": "application/vnd.github+json",
         **({"Authorization": f"Bearer {token}"} if token else {}),
-    })
-    with urllib.request.urlopen(req, timeout=30) as r:
-        rel = json.load(r)
+    }
+    url = f"https://api.github.com/repos/{repo}/releases/tags/{tag}"
+    rel = None
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30) as r:
+                rel = json.load(r)
+            break
+        except urllib.error.HTTPError as e:
+            if e.code != 404 or attempt == 3:
+                raise
+            time.sleep(5)
+    if rel is None:
+        # fallback: scan the release list (tag endpoint can lag / tag object absent)
+        list_url = f"https://api.github.com/repos/{repo}/releases?per_page=100"
+        with urllib.request.urlopen(urllib.request.Request(list_url, headers=headers), timeout=30) as r:
+            for cand in json.load(r):
+                if cand.get("tag_name") == tag:
+                    rel = cand
+                    break
+    if rel is None:
+        sys.exit(f"post-publish: release {tag} not found in {repo}")
     assets = {a["name"] for a in rel.get("assets", [])}
     problems = []
     for line in sums.read_text(encoding="utf-8").splitlines():

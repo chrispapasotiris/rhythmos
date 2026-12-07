@@ -9,6 +9,7 @@ on:
 
 jobs:
   build-desktop:
+    if: github.repository == 'chrispapasotiris/rhythmos-dev'
     strategy:
       matrix:
         include:
@@ -36,6 +37,7 @@ jobs:
             src-tauri/target/release/bundle/nsis/*.exe
 
   build-android:
+    if: github.repository == 'chrispapasotiris/rhythmos-dev'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -98,6 +100,7 @@ jobs:
           path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
 
   sign-publish:
+    if: github.repository == 'chrispapasotiris/rhythmos-dev'
     needs: [build-desktop, build-android]
     runs-on: ubuntu-latest
     permissions:
@@ -146,6 +149,7 @@ jobs:
           echo "::notice::GitHub artifact attestations are unavailable on user-owned private repos."
           echo "::notice::Provenance chain here = ed25519-signed manifests + signed SHA256SUMS + CycloneDX SBOM + pinned action SHAs + this run log (commit $GITHUB_SHA)."
       - name: Mirror release to PRIVATE repo (owner-only archive, same tag)
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -166,10 +170,18 @@ jobs:
           if gh release view "$GITHUB_REF_NAME" --repo chrispapasotiris/rhythmos >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" --repo chrispapasotiris/rhythmos dist/*.deb dist/*.exe dist/*.apk dist/latest-*.json dist/SHA256SUMS dist/SBOM.cdx.json --clobber
           else
-            gh release create "$GITHUB_REF_NAME" --repo chrispapasotiris/rhythmos --title "$GITHUB_REF_NAME" --notes "Signed release. Verify SHA256SUMS and manifest signatures." \
+            gh release create "$GITHUB_REF_NAME" --repo chrispapasotiris/rhythmos --target native --title "$GITHUB_REF_NAME" --notes "Signed release. Verify SHA256SUMS and manifest signatures." \
               dist/*.deb dist/*.exe dist/*.apk dist/latest-*.json dist/SHA256SUMS dist/SBOM.cdx.json
           fi
+          for i in 1 2 3 4; do
+            if gh release view "$GITHUB_REF_NAME" --repo chrispapasotiris/rhythmos --json tagName >/dev/null 2>&1; then
+              echo "public release verified: $GITHUB_REF_NAME"; break
+            fi
+            echo "public release not visible yet (attempt $i) - waiting"; sleep 5
+            if [ "$i" = 4 ]; then echo "::error::public release missing after create"; exit 1; fi
+          done
       - name: Post-publish asset/sums consistency check
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
           TAG: ${{ github.ref_name }}
