@@ -188,6 +188,8 @@ async fn cross_check_digest(
 pub enum UpdateError {
     #[error("update channel not configured: set MANIFEST_URL to your public repo")]
     NotConfigured,
+    #[error("no published release yet (manifest 404)")]
+    NoChannel,
     #[error("public key invalid or placeholder: {0}")]
     BadKey(String),
     #[error("step={step} url={url}: {detail}")]
@@ -312,6 +314,9 @@ async fn fetch_manifest() -> Result<Manifest, UpdateError> {
             url: MANIFEST_URL.into(),
             detail: e.to_string(),
         })?;
+    if resp.status().as_u16() == 404 {
+        return Err(UpdateError::NoChannel);
+    }
     if !resp.status().is_success() {
         return Err(UpdateError::Step {
             step: "fetch-manifest".into(),
@@ -365,7 +370,18 @@ pub async fn check_update(app: tauri::AppHandle) -> Result<UpdateInfo, String> {
                 .into(),
         );
     }
-    let m = fetch_manifest().await.map_err(String::from)?;
+    let m = match fetch_manifest().await {
+        Ok(m) => m,
+        Err(UpdateError::NoChannel) => {
+            return Ok(UpdateInfo {
+                available: false,
+                version: env!("CARGO_PKG_VERSION").into(),
+                notes: "Δεν υπάρχει ακόμα δημοσιευμένο release.".into(),
+                size: None,
+            });
+        }
+        Err(e) => return Err(e.into()),
+    };
     let newer = match anti_downgrade(&m.version) {
         Ok(v) => v,
         Err(UpdateError::Downgrade { .. }) => {

@@ -576,7 +576,7 @@ function nextSlotMount(){
 
   var active=document.querySelector('.nav-btn.active');
   var label=active?active.textContent:'';
-  if(label.indexOf('Ημέρα')<0)return;
+  if(label.indexOf('Πρόγραμμα')<0)return;
 
   var html=nextCardHTML();
   var el=document.getElementById('next-slot-card');

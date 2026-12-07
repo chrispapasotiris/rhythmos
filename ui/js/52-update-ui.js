@@ -11,6 +11,12 @@ function inv(c,a){
 }
 function fmtB(n){if(n==null)return '—';return n>1048576?(n/1048576).toFixed(1)+' MB':Math.round(n/1024)+' KB';}
 function fmtT(s){if(s==null||!isFinite(s))return '—';s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
+function friendly(e){
+  var m=String(e&&e.message||e);
+  var h=m.match(/HTTP (\d{3})/);
+  if(h)return 'HTTP '+h[1]+(h[1]==='404'?' — δεν υπάρχει ακόμα δημοσιευμένο release.':'');
+  return m.slice(0,140);
+}
 function say(m){if(typeof window.showToast==='function')window.showToast(m);else if(typeof window.toast==='function')window.toast(m);}
 function desktop(){return !!(window.rhShellIsOn&&window.rhShellIsOn());}
 function stopListen(){if(unlisten){unlisten();unlisten=null;}}
@@ -37,9 +43,9 @@ function rollbackBtn(){
 }
 function idle(){
   avail=null;
-  body('<div class="sy-actions"><button type="button" class="btn btn-primary" id="upCheck">Έλεγχος τώρα</button>'
+  body('<div class="sy-actions"><button type="button" class="btn btn-primary" id="upCheck">Έλεγχος τώρα (προσωρινή άδεια)</button>'
     +'<button type="button" class="btn btn-ghost" id="upRoll" style="display:none">Επαναφορά</button></div>');
-  el('upCheck').onclick=askCheck;
+  el('upCheck').onclick=doCheck;
   rollbackBtn();
 }
 /* Η άδεια ανοίγει ΜΟΝΟ για τη διάρκεια της ενέργειας και κόβεται αμέσως μετά. */
@@ -50,13 +56,6 @@ function withConsent(fn){
     return inv('set_internet_consent',{allowed:false}).catch(function(){}).then(function(){throw e;});
   });
 }
-function askCheck(){
-  body('<p class="sy-note">Να επιτραπεί <strong>προσωρινή</strong> πρόσβαση στο internet μόνο για τον έλεγχο ενημέρωσης; Μετά τον έλεγχο η πρόσβαση κόβεται.</p>'
-    +'<div class="sy-actions"><button type="button" class="btn btn-primary" id="upYes">Αποδοχή &amp; έλεγχος</button>'
-    +'<button type="button" class="btn btn-ghost" id="upNo">Άκυρο</button></div>');
-  el('upYes').onclick=doCheck;
-  el('upNo').onclick=idle;
-}
 function doCheck(){
   body('<p class="sy-note">Έλεγχος…</p>');
   withConsent(function(){return inv('check_update');}).then(function(info){
@@ -65,21 +64,14 @@ function doCheck(){
     if(!info.available){idle();say('Είσαι ενημερωμένος (τρέχουσα '+info.version+').');return;}
     avail=info;showAvailable();
   }).catch(function(e){
-    idle();say('Αποτυχία ελέγχου: '+String(e&&e.message||e));
+    idle();say('Αποτυχία ελέγχου: '+friendly(e));
   });
 }
 function showAvailable(){
   body('<p class="sy-note"><strong>Νέα έκδοση '+avail.version+'</strong>'+(avail.size?' · '+fmtB(avail.size):'')
     +'<br>'+String(avail.notes||'').replace(/[<>&]/g,'')+'</p>'
-    +'<div class="sy-actions"><button type="button" class="btn btn-primary" id="upGo">Εγκατάσταση ενημέρωσης</button></div>');
-  el('upGo').onclick=askInstall;
-}
-function askInstall(){
-  body('<p class="sy-note">Να επιτραπεί προσωρινή πρόσβαση στο internet για λήψη και εγκατάσταση της '+avail.version+'; Η πρόσβαση κόβεται αμέσως μετά.</p>'
-    +'<div class="sy-actions"><button type="button" class="btn btn-primary" id="upYes2">Αποδοχή &amp; εγκατάσταση</button>'
-    +'<button type="button" class="btn btn-ghost" id="upNo2">Άκυρο</button></div>');
-  el('upYes2').onclick=doInstall;
-  el('upNo2').onclick=showAvailable;
+    +'<div class="sy-actions"><button type="button" class="btn btn-primary" id="upGo">Εγκατάσταση ενημέρωσης (προσωρινή άδεια)</button></div>');
+  el('upGo').onclick=doInstall;
 }
 function ringOff(pct){
   var c=el('upRing');if(!c)return;
@@ -141,7 +133,7 @@ function doInstall(){
   }).catch(function(e){
     stopListen();minimized=false;if(pill)pill.style.display='none';
     if(avail)showAvailable();else idle();
-    say('Αποτυχία εγκατάστασης: '+String(e&&e.message||e)+' — το επαληθευμένο αρχείο μένει staged για χειροκίνητη εγκατάσταση.');
+    say('Αποτυχία εγκατάστασης: '+friendly(e)+' — το επαληθευμένο αρχείο μένει staged.');
   });
 }
 function rollback(){

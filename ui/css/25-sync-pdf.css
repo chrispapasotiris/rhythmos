@@ -86,3 +86,5 @@ html.compact .sync-btn svg{width:18px;height:18px}
 .up-pill .t strong{font-size:.78rem;white-space:nowrap}
 .up-pill .t span{font-size:.68rem;color:var(--muted)}
 .up-pill button{width:24px;height:24px;flex:0 0 auto;border:0;border-radius:8px;background:var(--soft);color:var(--muted);cursor:pointer;font-size:.7rem}
+
+#toast{max-width:min(340px,calc(100vw - 28px))!important;white-space:normal;font-size:.78rem;font-weight:600;line-height:1.45;border-radius:14px}

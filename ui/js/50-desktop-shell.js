@@ -17,7 +17,7 @@ var DEFAULT_ORDER=['activities','schedule','day','analysis','settings'];
 function lsGet(k,d){try{var v=localStorage.getItem(k);return v==null?d:v;}catch(e){return d;}}
 function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
 var mode=lsGet('rh_ui_mode','desktop');
-var order=(function(){try{var o=JSON.parse(lsGet('rh_panel_order','null'));if(Array.isArray(o)&&o.length===5&&TABS.every(function(t){return o.indexOf(t)>=0;}))return o;}catch(e){}return DEFAULT_ORDER.slice();})();
+var order=(function(){try{var o=JSON.parse(lsGet('rh_panel_order_v2','null'));if(Array.isArray(o)&&o.length===5&&TABS.every(function(t){return o.indexOf(t)>=0;}))return o;}catch(e){}return DEFAULT_ORDER.slice();})();
 var shellOn=(mode==='desktop');
 var ctx=null;
 var origGet=document.getElementById.bind(document);
@@ -61,6 +61,8 @@ function namespace(root,key){
 }
 /* --- η κανονική pipeline ×5, με detached panels ώστε τα passes να βλέπουν ΜΟΝΟ το host --- */
 function renderAllPanels(){
+  if(window.__rhBuilding)return;window.__rhBuilding=true;
+  try{
   var host=origGet('view');if(!host)return;
   var bodies={},detached=[];
   TABS.forEach(function(t){var b=origGet('rhBody_'+t);if(!b)return;bodies[t]=b;
@@ -69,6 +71,7 @@ function renderAllPanels(){
   order.forEach(function(tab){
     var body=bodies[tab];if(!body)return;
     currentTab=tab;ctx=null;
+    Array.prototype.forEach.call(document.querySelectorAll('.nav-btn'),function(b){b.classList.toggle('active',b.getAttribute('data-tab')===tab);});
     host.innerHTML='';
     var html=tab==='day'?renderDay():tab==='activities'?renderActivities():tab==='schedule'?renderSchedule():tab==='analysis'?renderAnalysis():renderSettings();
     host.innerHTML=html;
@@ -77,8 +80,10 @@ function renderAllPanels(){
     namespace(body,tab);
   });
   currentTab=savedTab;ctx=null;host.innerHTML='';
+  Array.prototype.forEach.call(document.querySelectorAll('.nav-btn'),function(b){b.classList.toggle('active',b.getAttribute('data-tab')===savedTab);});
   if(typeof rhActApplyView==='function')rhActApplyView();
   detached.forEach(function(d){d[1].insertBefore(d[0],d[2]&&d[2].parentNode===d[1]?d[2]:null);});
+  }finally{window.__rhBuilding=false;}
 }
 function applyPositions(){
   order.forEach(function(tab,i){var p=origGet('rhPanel_'+tab);if(p)p.style.gridArea=AREAS[i];});
@@ -103,7 +108,7 @@ function buildShell(){
         if(to&&to!==from){
           var a=order.indexOf(from),b=order.indexOf(to);
           order[a]=to;order[b]=from;
-          lsSet('rh_panel_order',JSON.stringify(order));
+          lsSet('rh_panel_order_v2',JSON.stringify(order));
           applyPositions();
         }
       }
