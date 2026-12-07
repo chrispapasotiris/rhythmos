@@ -26,10 +26,11 @@ if not app.is_dir():
 (app / "release.keystore").write_bytes(base64.b64decode(ks))
 g = app / "build.gradle.kts"
 t = g.read_text(encoding="utf-8")
-# Layout-independent: an applied script configures signing on whatever
-# buildTypes layout the Tauri template generates.
-(app / "signing.gradle.kts").write_text(
-    'android {\n'
+# Inject INSIDE the main build script: type-safe Kotlin DSL accessors exist
+# only there. An applied .gradle.kts script has no `android` accessor, which
+# made Gradle fail with "Unresolved reference: android". AGP pre-creates the
+# release buildType, so getByName("release") resolves right after `android {`.
+inject = (
     '    signingConfigs {\n'
     '        create("releaseKeystore") {\n'
     '            storeFile = file("release.keystore")\n'
@@ -43,10 +44,11 @@ t = g.read_text(encoding="utf-8")
     '            signingConfig = signingConfigs.getByName("releaseKeystore")\n'
     '        }\n'
     '    }\n'
-    '}\n',
-    encoding="utf-8",
 )
-if 'apply(from = "signing.gradle.kts")' not in t:
-    t = t.rstrip() + '\n\napply(from = "signing.gradle.kts")\n'
+if "releaseKeystore" not in t:
+    m = re.search(r"^android\s*\{", t, re.M)
+    if not m:
+        sys.exit("android-signing: no android block in build.gradle.kts (fail closed)")
+    t = t[: m.end()] + "\n" + inject + t[m.end():]
     g.write_text(t, encoding="utf-8")
-print("android-signing: release signing injected via apply(from)")
+print("android-signing: release signing injected into main build script")

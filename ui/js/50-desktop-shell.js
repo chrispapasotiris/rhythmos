@@ -61,7 +61,7 @@ function namespace(root,key){
 }
 /* --- η κανονική pipeline ×5, με detached panels ώστε τα passes να βλέπουν ΜΟΝΟ το host --- */
 function renderAllPanels(){
-  if(window.__rhBuilding)return;window.__rhBuilding=true;
+  if(!shellOn||window.__rhBuilding)return;window.__rhBuilding=true;
   try{
   var host=origGet('view');if(!host)return;
   var bodies={},detached=[];
@@ -132,8 +132,31 @@ function buildToggle(){
   document.body.appendChild(w);
   origGet('rhModeDesk').classList.toggle('on',shellOn);
   origGet('rhModePhone').classList.toggle('on',!shellOn);
-  origGet('rhModeDesk').onclick=function(){lsSet('rh_ui_mode','desktop');location.reload();};
-  origGet('rhModePhone').onclick=function(){lsSet('rh_ui_mode','mobile');location.reload();};
+  origGet('rhModeDesk').onclick=function(){switchMode('desktop');};
+  origGet('rhModePhone').onclick=function(){switchMode('mobile');};
+}
+/* ζωντανή εναλλαγή χωρίς reload — το reload έχανε την πρώτη εγγραφή mode */
+function switchMode(mode){
+  lsSet('rh_ui_mode',mode);
+  if(mode==='desktop'){
+    shellOn=true;
+    document.body.classList.remove('rh-phone');
+    if(!origGet('rhShell'))buildShell();
+    ctx=null;render();
+  }else{
+    shellOn=false;
+    var body=origGet('rhBody_'+currentTab),host=origGet('view');
+    if(body&&host){
+      while(body.firstChild)host.appendChild(body.firstChild);
+      Array.prototype.forEach.call(host.querySelectorAll('[id]'),function(n){n.id=n.id.replace(/__[a-z]+$/,'');});
+    }
+    var sh=origGet('rhShell');if(sh)sh.remove();
+    document.body.classList.remove('rh-desktop');
+    document.body.classList.add('rh-phone');
+    ctx=null;render();
+  }
+  origGet('rhModeDesk').classList.toggle('on',shellOn);
+  origGet('rhModePhone').classList.toggle('on',!shellOn);
 }
 /* μέσα σε εργαλείο (σαρωτής/sync/pdf/modal) το toggle κρύβεται ΚΑΙ δεν πατιέται */
 var TOOL_ROOTS=['scRoot','syRoot','pdRoot','modalOverlay','focusOverlay'];

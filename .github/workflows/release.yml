@@ -67,7 +67,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           targets: aarch64-linux-android, armv7-linux-androideabi, i686-linux-android, x86_64-linux-android
-      - name: Build APK
+      - name: Install tauri-cli + android init
         run: |
           cargo install tauri-cli --version '^2' --locked
           cargo tauri android init --ci

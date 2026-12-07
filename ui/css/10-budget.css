@@ -4,7 +4,7 @@
 .rh-note-btn:focus,.rh-note-btn:focus-visible{outline:none;box-shadow:none}
 .rh-note-btn:active{transform:scale(.94)}
 .rh-note-btn svg{width:20px;height:20px;display:block}
-.rh-note-btn.live{color:var(--primary);border-color:var(--primary)}
+.rh-note-btn.live{color:var(--primary)}
 html.compact .rh-note-btn{width:36px;height:36px}
 html.compact .rh-note-btn svg{width:18px;height:18px}
 .gp-flat{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px}

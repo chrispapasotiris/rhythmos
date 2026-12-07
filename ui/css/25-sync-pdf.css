@@ -78,7 +78,7 @@
 html.compact .sync-btn{width:36px;height:36px;border-radius:12px}
 html.compact .sync-btn svg{width:18px;height:18px}
 
-.up-card{height:264px;display:flex;flex-direction:column}
+.up-card{height:200px;display:flex;flex-direction:column}
 .up-card #upBody{flex:1;overflow:auto;margin-top:6px;scrollbar-width:thin;scrollbar-color:var(--primary) transparent}
 .up-pill{position:fixed;left:16px;bottom:16px;z-index:1300;display:none;align-items:center;gap:10px;padding:8px 12px;border-radius:999px;background:var(--sheet-bg);border:1px solid var(--card-border);box-shadow:0 12px 40px rgba(0,0,0,.4);cursor:pointer;max-width:min(360px,calc(100vw - 32px))}
 .up-pill .ring{width:34px;height:34px;flex:0 0 auto}

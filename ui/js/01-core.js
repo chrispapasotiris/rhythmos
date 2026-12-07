@@ -258,7 +258,7 @@ function render(){
 function renderHeader(){$('#headerDate').textContent=formatDate(Date.now());}
 function renderNav(){document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===currentTab));}
 function setTab(tab){currentTab=tab;render();window.scrollTo({top:0,behavior:'smooth'});}
-function renderView(){if(typeof window.rhRenderAllPanels==='function'){window.rhRenderAllPanels();return;}const view=$('#view');if(currentTab==='day')view.innerHTML=renderDay();else if(currentTab==='activities')view.innerHTML=renderActivities();else if(currentTab==='schedule')view.innerHTML=renderSchedule();else if(currentTab==='analysis')view.innerHTML=renderAnalysis();else view.innerHTML=renderSettings();if(typeof rhActApplyView==='function')rhActApplyView();}
+function renderView(){if(window.rhShellIsOn&&window.rhShellIsOn()&&typeof window.rhRenderAllPanels==='function'){window.rhRenderAllPanels();return;}const view=$('#view');if(currentTab==='day')view.innerHTML=renderDay();else if(currentTab==='activities')view.innerHTML=renderActivities();else if(currentTab==='schedule')view.innerHTML=renderSchedule();else if(currentTab==='analysis')view.innerHTML=renderAnalysis();else view.innerHTML=renderSettings();if(typeof rhActApplyView==='function')rhActApplyView();}
 
 function renderDay(){
   const sleepMin=state.settings.sleepHours*60;const awake=todayAwakeMin();
