@@ -10,7 +10,7 @@ body::before{background:#8b9dff;top:-80px;left:-60px}body::after{background:#7ce
 html.blue body::before{background:#2b3b7a;opacity:.22}html.blue body::after{background:#1f6f5c;opacity:.18}
 html.dark body::before,html.dark body::after{display:none}
 .app{position:relative;z-index:1;width:100%;max-width:430px;margin:0 auto;min-height:100dvh;background:var(--app-bg1)}
-header{position:sticky;top:0;z-index:40;padding:14px 16px 10px;background:var(--header-bg1);backdrop-filter:blur(16px)}
+header{position:sticky;top:0;z-index:40;padding:max(14px,calc(env(safe-area-inset-top,0px) + 8px)) calc(16px + env(safe-area-inset-right,0px)) 10px calc(16px + env(safe-area-inset-left,0px));background:var(--header-bg1);backdrop-filter:blur(16px)}
 .header-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .header-left{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
 .header-date{color:var(--muted);font-size:.8rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -228,7 +228,7 @@ html.blue .badge.warn,html.dark .badge.warn{background:rgba(245,158,11,.2);color
 .pomo-dot{width:12px;height:12px;border-radius:50%;background:rgba(255,255,255,.22)}
 .pomo-dot.filled{background:linear-gradient(135deg,#34d399,#10b981)}
 .focus-overlay .actions{justify-content:center}
-html.compact header{padding:10px 12px 8px}
+html.compact header{padding:max(10px,calc(env(safe-area-inset-top,0px) + 6px)) calc(12px + env(safe-area-inset-right,0px)) 8px calc(12px + env(safe-area-inset-left,0px))}
 html.compact main{padding:8px 13px 172px}
 html.compact .card{padding:14px;border-radius:24px;margin-bottom:11px}
 html.compact .gear-btn{width:36px;height:36px;border-radius:12px}html.compact .gear-btn svg{width:18px;height:18px}
