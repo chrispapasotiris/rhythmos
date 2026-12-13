@@ -186,9 +186,11 @@ pub(crate) mod android {
             if got <= 0 {
                 return Ok((Vec::new(), total));
             }
-            let v = env
-                .convert_byte_array(buf, got)
+            let mut tmp = vec![0i8; got as usize];
+            env.get_byte_array_region(&buf, 0, &mut tmp)
                 .map_err(|e| e.to_string())?;
+            exc(env)?;
+            let v: Vec<u8> = tmp.iter().map(|&b| b as u8).collect();
             Ok((v, total))
         })
     }

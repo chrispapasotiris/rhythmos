@@ -145,7 +145,7 @@ pub fn run() {
                     _ => (false, "text/plain"),
                 };
                 if !kind_ok || id.is_empty() || id.contains("..") {
-                    let _ = responder.respond(
+                    responder.respond(
                         tauri::http::Response::builder()
                             .status(404)
                             .body(b"not found".to_vec())
@@ -156,7 +156,6 @@ pub fn run() {
                 let mut offset: u64 = 0;
                 let mut len: usize = 2 * 1024 * 1024;
                 let mut partial = false;
-                let mut end: u64 = 0;
                 if let Some(r) = range.strip_prefix("bytes=") {
                     let mut it = r.split('-');
                     if let Some(s) = it.next() {
@@ -164,7 +163,7 @@ pub fn run() {
                     }
                     if let Some(e) = it.next() {
                         if !e.is_empty() {
-                            end = e.parse().unwrap_or(0);
+                            let end: u64 = e.parse().unwrap_or(0);
                             len = (end.saturating_sub(offset) + 1).min(2 * 1024 * 1024) as usize;
                             partial = true;
                         }
@@ -190,10 +189,10 @@ pub fn run() {
                                 ),
                             );
                         }
-                        let _ = responder.respond(b.body(bytes).unwrap());
+                        responder.respond(b.body(bytes).unwrap());
                     }
                     Err(e) => {
-                        let _ = responder.respond(
+                        responder.respond(
                             tauri::http::Response::builder()
                                 .status(502)
                                 .body(e.into_bytes())
