@@ -129,5 +129,18 @@ function probe(){
   }).catch(function(){});
 }
 setInterval(function(){var p=document.getElementById('rhSoundPanel');if(p)probe();mountEntry();},1500);
-window.rhIntranet={open:open,suggest:suggest,available:function(){return avail;}};
+function library(limit){
+  if(!avail)return Promise.resolve([]);
+  var n=limit||4;
+  return Promise.all([
+    call('videos',{source:prefs.source||'favorites',id:prefs.id||undefined,unseenOnly:true,limit:n}).catch(function(){return [];}),
+    call('audio',{favorites:true,limit:n}).catch(function(){return [];})
+  ]).then(function(r){
+    var out=[];
+    (r[0]||[]).forEach(function(it){out.push({kind:'video',id:it.id,title:it.title||''});});
+    (r[1]||[]).forEach(function(it){out.push({kind:'audio',id:it.id,title:it.title||''});});
+    return out.slice(0,8);
+  });
+}
+window.rhIntranet={open:open,suggest:suggest,available:function(){return avail;},library:library};
 })();

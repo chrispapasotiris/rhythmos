@@ -236,8 +236,26 @@ function gpBuildPanel(){
           +'<span><strong>Σήκωμα</strong><small>Ειδοποίηση κάθε 60′ — διάλειμμα '+STAND_BREAK_MIN+'′ μόνο με αποδοχή</small></span></label>'
         +'<p class="gp-note">Καμία αυτόματη παύση. Στα 60′ έρχεται μόνο σήκωμα, όχι και μάτια. Το διάλειμμα τερματίζεται όποτε θες και δεν τρώει χρόνο pomodoro. Ισχύει για μαθήματα, Σχολή και Διάβασμα.</p>'
       +'</div>'
+    +'</div>'
+    +'<div class="gp-section" id="gpWell">'
+      +'<button type="button" class="gp-head" onclick="gpToggleSection(\'gpWellBody\')">'
+        +'<span>Ευεξία μελέτης · add-on</span><span class="gp-arrow">▾</span>'
+      +'</button>'
+      +'<div class="gp-body" id="gpWellBody"></div>'
+    +'</div>'
+    +'<div class="gp-section" id="gpKnow">'
+      +'<button type="button" class="gp-head" onclick="gpToggleSection(\'gpKnowBody\')">'
+        +'<span>Γνώση & επαναφορά</span><span class="gp-arrow">▾</span>'
+      +'</button>'
+      +'<div class="gp-body" id="gpKnowBody">'
+        +'<label class="gp-check"><input type="checkbox" id="gpEndChk"'+(state.settings.endSheet===false?'':' checked')+' onchange="rhToggleEndSheet();this.checked=state.settings.endSheet!==false">'
+          +'<span><strong>Προτάσεις στο τέλος κύκλου/συνεδρίας</strong><small>Βικιπαίδεια ή brainstorming μετά από κάθε κύκλο.</small></span></label>'
+        +'<div class="actions" style="margin-top:8px"><button type="button" class="btn btn-ghost wk-end-btn" onclick="gpClose();rhWikiOpen()"><span class="wk-logo">'+(typeof rhWikiLogo==='function'?rhWikiLogo(18):'')+'</span>Βικιπαίδεια</button>'
+        +'<button type="button" class="btn btn-ghost" onclick="gpClose();rhBrainOpen()">Brainstorming</button></div>'
+      +'</div>'
     +'</div>';
   document.body.appendChild(panel);
+  if(typeof gpWellRefresh==='function')gpWellRefresh();
 
   var gear=gpGetGear();
   if(gear){gear.onclick=function(ev){ev.stopPropagation();gpTogglePanel();};}

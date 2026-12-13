@@ -164,8 +164,8 @@ function rhWellPublish(obj){
   rhInvoke('wellness_publish',{json:JSON.stringify(obj)}).catch(function(){});
 }
 /* ---------- phone remote panel ---------- */
-function rhWellDiscover(){
-  var out=document.getElementById('rwFound');if(out)out.textContent='Αναζήτηση στο τοπικό δίκτυο…';
+function rhWellDiscover(foundId,codeId){
+  var out=document.getElementById(foundId||'rwFound');if(out)out.textContent='Αναζήτηση στο τοπικό δίκτυο…';
   rhInvoke('wellness_remote_discover').then(function(list){
     if(!out)return;
     if(!list||!list.length){out.textContent='Δεν βρέθηκε υπολογιστής με ανοιχτή συνεδρία. Άνοιξε στον υπολογιστή: Ρυθμίσεις → Ευεξία → Σύνδεση κινητού.';return;}
@@ -173,21 +173,48 @@ function rhWellDiscover(){
     list.forEach(function(d){
       var b=document.createElement('button');b.className='btn btn-ghost rw-foundbtn';b.textContent=d.name+' · '+d.h;
       b.addEventListener('click',function(){var w=rhWell();w.remote={h:d.h,p:d.p,c:(w.remote&&w.remote.c)||'',name:d.name};saveState();
-        var ci=document.getElementById('rwCode');if(ci)ci.value=w.remote.c;
+        var ci=document.getElementById(codeId||'rwCode');if(ci)ci.value=w.remote.c;
         out.textContent='Επιλέχθηκε: '+d.name+'. Βάλε τον κωδικό και πάτα Σύνδεση.';});
       out.appendChild(b);
     });
   }).catch(function(){if(out)out.textContent='Η αναζήτηση απαιτεί την εφαρμογή (native).';});
 }
-function rhWellConnect(){
+function rhWellConnect(codeId){
   var w=rhWell();
-  var ci=document.getElementById('rwCode');
+  var ci=document.getElementById(codeId||'rwCode');
   var code=(ci?ci.value:'').replace(/[^A-Za-z0-9]/g,'').toUpperCase();
   if(code.length!==8){showToast('Ο κωδικός έχει 8 χαρακτήρες.');return;}
   if(!w.remote||!w.remote.h){showToast('Πρώτα Αναζήτηση για τον υπολογιστή.');return;}
   w.remote.c=code;saveState();
   rhWellStopLoops();rwSeq=0;rwBackoff=0;
   rhWellnessOpen();
+  var sh=document.getElementById('rhWellConnect');if(sh)sh.remove();
+}
+function rhWellConnectSheet(){
+  var ov=document.getElementById('rhWellConnect');
+  if(!ov){
+    ov=document.createElement('div');ov.className='sy-overlay';ov.id='rhWellConnect';ov.style.display='flex';
+    ov.innerHTML='<div class="sy-card rw-host-card"><h3 style="margin:0 0 6px">Κάμερα υπολογιστή</h3>'
+    +'<p class="muted" style="font-size:.8rem;line-height:1.45">Ο υπολογιστής κρατά την κάμερα· το κινητό βλέπει μόνο αριθμούς και ειδοποιήσεις. Ίδιο τοπικό δίκτυο.</p>'
+    +'<div class="rw-remote"><input id="rwCode2" class="rw-code" maxlength="9" placeholder="Κωδικός 8 χαρακτήρων" aria-label="Κωδικός σύνδεσης">'
+    +'<button class="btn btn-ghost" onclick="rhWellDiscover(\'rwFound2\',\'rwCode2\')">Αναζήτηση</button>'
+    +'<button class="btn btn-primary" onclick="rhWellConnect(\'rwCode2\')">Σύνδεση</button>'
+    +'<div id="rwFound2" class="rw-found"></div></div>'
+    +'<div class="actions" style="margin-top:12px"><button class="btn btn-ghost" id="rwConnClose">Κλείσιμο</button></div></div>';
+    document.body.appendChild(ov);
+    ov.querySelector('#rwConnClose').addEventListener('click',function(){ov.remove();});
+  }
+  ov.style.display='flex';
+  var w=rhWell();var ci=ov.querySelector('#rwCode2');if(ci&&w.remote)ci.value=w.remote.c||'';
+}
+function gpWellRefresh(){
+  var b=document.getElementById('gpWellBody');if(!b)return;
+  var w=rhWell();
+  b.innerHTML='<label class="gp-check"><input type="checkbox" id="gpWellChk"'+(w.optIn?' checked':'')+' onchange="rhWellnessToggleOpt();gpWellRefresh()">'
+  +'<span><strong>Παρακολούθηση στάσης &amp; ματιών (ORTHO)</strong><small>Τοπική ανάλυση κάμερας· ειδοποιήσεις μόνο· ανενεργό μέχρι το opt-in.</small></span></label>'
+  +(w.optIn?'<div class="actions" style="margin-top:8px"><button type="button" class="btn btn-primary" onclick="gpClose();rhWellnessOpen()">Χώρος ευεξίας</button>'
+    +(rhIsMobile()?'<button type="button" class="btn btn-ghost" onclick="gpClose();rhWellSetSource(\'remote\');rhWellConnectSheet()">Κάμερα υπολογιστή</button>':'<button type="button" class="btn btn-ghost" onclick="rhWellHostSheet()">Σύνδεση κινητού</button>')+'</div>'
+    +'<p class="gp-note">Πηγή: '+(w.source==='remote'?'κάμερα υπολογιστή (απομακρυσμένα)':'κάμερα αυτής της συσκευής')+'.</p>':'');
 }
 function rhWellRemoteOpen(){
   var w=rhWell();

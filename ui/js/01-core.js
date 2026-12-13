@@ -228,6 +228,18 @@ function updateFocusOverlay(force){
     timer.textContent=p.phase==='proposal'?'—':fmtClock(pomoPhaseRemaining());
     let filled=p.cycleCount%4;if(filled===0&&p.cycleCount>0&&p.phase!=='focus')filled=4;
     dots.innerHTML=[0,1,2,3].map(i=>`<div class="pomo-dot ${i<filled?'filled':''}"></div>`).join('');
+    const ch=$('#foChoices');
+    if(ch){
+      if(p.phase==='focus'){ch.innerHTML='';ch.classList.add('hidden');ch.dataset.built='';}
+      else{
+        ch.classList.remove('hidden');
+        if(!ch.dataset.built){
+          ch.dataset.built='1';
+          ch.innerHTML='<button type="button" class="fo-chip" onclick="rhWikiOpen()"><span class="wk-logo">'+(typeof rhWikiLogo==='function'?rhWikiLogo(16):'')+'</span>Βικιπαίδεια</button>'
+            +'<button type="button" class="fo-chip" onclick="rhBrainOpen()">Brainstorming</button>';
+        }
+      }
+    }
     if(foLastPhase!==p.phase){
       foLastPhase=p.phase;
       if(p.phase==='focus')acts.innerHTML=`<button class="btn btn-success" onclick="finishFocusEarly()">Ολοκλήρωση κύκλου</button><button class="btn btn-stop" onclick="abortPomodoro()">Τερματισμός</button>`;
