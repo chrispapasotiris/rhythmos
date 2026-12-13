@@ -117,13 +117,17 @@ function mountEntry(){
   if(p&&!el('inEntry'))p.insertAdjacentHTML('afterbegin','<button type="button" id="inEntry" class="btn btn-ghost" style="display:none;margin:0 0 8px" onclick="rhIntranet.open()">Intranet</button>');
   var b=el('inEntry');if(b)b.style.display=avail?'':'none';
 }
-iv('intranet_detect').then(function(ok){
-  if(!ok)return;
-  return call('handshake',{}).then(function(h){
-    if(!h||h.bridge!==2){stat('Το Intranet χρειάζεται αναβάθμιση (bridge v2).');return;}
-    avail=true;mountEntry();
-  });
-}).catch(function(){});
-setInterval(mountEntry,1500);
+var probed=false;
+function probe(){
+  if(probed)return;probed=true;
+  iv('intranet_detect').then(function(ok){
+    if(!ok)return;
+    return call('handshake',{}).then(function(h){
+      if(!h||h.bridge!==2){stat('Το Intranet χρειάζεται αναβάθμιση (bridge v2).');return;}
+      avail=true;mountEntry();
+    });
+  }).catch(function(){});
+}
+setInterval(function(){var p=document.getElementById('rhSoundPanel');if(p)probe();mountEntry();},1500);
 window.rhIntranet={open:open,suggest:suggest,available:function(){return avail;}};
 })();

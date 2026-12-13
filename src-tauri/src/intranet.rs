@@ -47,6 +47,9 @@ pub(crate) mod android {
         F: FnOnce(&mut JNIEnv, &JObject) -> Result<T, String>,
     {
         let ctx = ndk_context::android_context();
+        if ctx.vm().is_null() || ctx.context().is_null() {
+            return Err("Το Android context δεν είναι διαθέσιμο — το Intranet μένει κρυφό.".into());
+        }
         let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.map_err(|e| e.to_string())?;
         let mut env = vm
             .attach_current_thread_permanently()

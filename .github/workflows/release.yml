@@ -41,18 +41,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            ~/.cargo/bin
-          key: cargo-android-${{ hashFiles('src-tauri/Cargo.lock') }}
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: src-tauri/target
-          key: target-android-${{ hashFiles('src-tauri/Cargo.lock') }}-${{ github.sha }}
-          restore-keys: target-android-
+          workspaces: src-tauri
+          shared-key: android
+          cache-targets: true
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
@@ -99,11 +92,11 @@ jobs:
           } >> "$GITHUB_PATH"
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
-          targets: aarch64-linux-android, armv7-linux-androideabi
-      - name: Install tauri-cli + android init
+          targets: aarch64-linux-android, armv7-linux-androideabi, i686-linux-android, x86_64-linux-android
+      - name: Prebuilt tauri CLI (no source compile) + android init
         run: |
-          if ! command -v cargo-tauri >/dev/null 2>&1; then cargo install tauri-cli --version '^2' --locked; fi
-          cargo tauri android init --ci
+          npm install -g @tauri-apps/cli@^2
+          tauri android init --ci
       - name: Apply brand icons + camera permission to generated Android project
         run: |
           cp -r src-tauri/icons/android/. src-tauri/gen/android/app/src/main/res/
@@ -131,7 +124,7 @@ jobs:
           CARGO_PROFILE_RELEASE_LTO: thin
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "4"
           GRADLE_OPTS: "-Dorg.gradle.parallel=true -Dorg.gradle.caching=true -Dorg.gradle.jvmargs=-Xmx4g"
-        run: cargo tauri android build --apk --target aarch64 --target armv7
+        run: tauri android build --apk
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: bundles-android
