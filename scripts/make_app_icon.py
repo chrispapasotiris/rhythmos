@@ -17,7 +17,8 @@ DEEP = (10, 85, 96)        # #0A5560
 BRIGHT = (27, 147, 160)    # #1B93A0
 GLOW = (64, 190, 201)      # #40BEC9
 PAPER = (247, 243, 234)    # #F7F3EA
-AMBER = (245, 184, 65)     # #F5B841
+CORAL = (255, 106, 61)     # #FF6A3D complementary of petrol
+LIGHT = (127, 216, 224)    # #7FD8E0 light petrol
 
 
 def lerp(a, b, t):
@@ -48,12 +49,14 @@ def render(size, mode):
     px = bytearray(S * S * 4)
     c = S / 2.0
     glyph_scale = 0.78 if mode == 'maskable' else (0.62 if mode == 'fg' else 1.0)
-    ring_r = 0.293 * S * glyph_scale
-    ring_w = 0.082 * S * glyph_scale
-    hand_w = 0.082 * S * glyph_scale
-    hour_len = 0.166 * S * glyph_scale
-    min_len = 0.234 * S * glyph_scale
+    tick_r = 0.360 * S * glyph_scale
+    tick_w = 0.055 * S * glyph_scale
+    hand_w = 0.100 * S * glyph_scale
+    hour_len = 0.200 * S * glyph_scale
+    min_len = 0.300 * S * glyph_scale
     dot_r = 0.055 * S * glyph_scale
+    halo_r = 0.095 * S * glyph_scale
+    acc_r = 0.045 * S * glyph_scale
     ha = math.radians(-60)   # 10 o'clock
     ma = math.radians(60)    # 2 o'clock
     hx, hy = c + math.sin(ha) * hour_len, c - math.cos(ha) * hour_len
@@ -77,29 +80,46 @@ def render(size, mode):
                 col = (0, 0, 0)
                 a = 0
             if mode != 'bg':
-                # ring
-                dr = abs(math.hypot(fx - c, fy - c) - ring_r) - ring_w / 2
-                if dr < 1.0:
-                    cov = 1.0 if dr < -1.0 else (0.5 - dr / 2.0)
-                    col = lerp(col, PAPER, cov)
+                ang = math.degrees(math.atan2(fx - c, -(fy - c))) % 360.0
+                dist = math.hypot(fx - c, fy - c)
+                # three cut arc ticks (Proton-style segmented geometry)
+                for centre, colr in ((0.0, PAPER), (120.0, LIGHT), (240.0, PAPER)):
+                    da = abs((ang - centre + 180.0) % 360.0 - 180.0)
+                    if da < 16.0:
+                        dt = abs(dist - tick_r) - tick_w / 2
+                        feather = min(1.0, (16.0 - da) / 3.0)
+                        if dt < 1.0:
+                            cov = (1.0 if dt < -1.0 else (0.5 - dt / 2.0)) * feather
+                            col = lerp(col, colr, cov)
+                            a = max(a, int(255 * cov))
+                # coral halo + white centre (Google Clock glowing pivot)
+                dh = sd_circle(fx, fy, c, c, halo_r)
+                if dh < 1.0:
+                    cov = 1.0 if dh < -1.0 else (0.5 - dh / 2.0)
+                    col = lerp(col, CORAL, cov)
                     a = max(a, int(255 * cov))
-                # hour hand (warm white)
+                # hour hand (warm white capsule)
                 dh = sd_capsule(fx, fy, c, c, hx, hy, hand_w / 2)
                 if dh < 1.0:
                     cov = 1.0 if dh < -1.0 else (0.5 - dh / 2.0)
                     col = lerp(col, PAPER, cov)
                     a = max(a, int(255 * cov))
-                # minute hand (amber)
+                # minute hand (coral capsule)
                 dm = sd_capsule(fx, fy, c, c, mx, my, hand_w / 2)
                 if dm < 1.0:
                     cov = 1.0 if dm < -1.0 else (0.5 - dm / 2.0)
-                    col = lerp(col, AMBER, cov)
+                    col = lerp(col, CORAL, cov)
                     a = max(a, int(255 * cov))
-                # centre dot
                 dd = sd_circle(fx, fy, c, c, dot_r)
                 if dd < 1.0:
                     cov = 1.0 if dd < -1.0 else (0.5 - dd / 2.0)
                     col = lerp(col, PAPER, cov)
+                    a = max(a, int(255 * cov))
+                # accent dot at 6 (Google Clock signature)
+                da6 = sd_circle(fx, fy, c, c + tick_r, acc_r)
+                if da6 < 1.0:
+                    cov = 1.0 if da6 < -1.0 else (0.5 - da6 / 2.0)
+                    col = lerp(col, LIGHT, cov)
                     a = max(a, int(255 * cov))
             i = (y * S + x) * 4
             px[i] = int(col[0]); px[i + 1] = int(col[1]); px[i + 2] = int(col[2]); px[i + 3] = a
@@ -190,10 +210,16 @@ def main():
            '<stop offset="0" stop-color="#0A5560"/><stop offset="1" stop-color="#1B93A0"/>'
            '</linearGradient></defs>'
            '<rect width="512" height="512" rx="112" fill="url(#g)"/>'
-           '<circle cx="256" cy="256" r="150" fill="none" stroke="#F7F3EA" stroke-width="42"/>'
-           '<path d="M256 256 L168 205" stroke="#F7F3EA" stroke-width="42" stroke-linecap="round"/>'
-           '<path d="M256 256 L360 196" stroke="#F5B841" stroke-width="42" stroke-linecap="round"/>'
-           '<circle cx="256" cy="256" r="28" fill="#F7F3EA"/></svg>')
+           '<g fill="none" stroke-linecap="round">'
+           '<path d="M212.5 81.3 A180 180 0 0 1 299.5 81.3" stroke="#F7F3EA" stroke-width="28"/>'
+           '<path d="M429.0 305.6 A180 180 0 0 1 385.5 381.0" stroke="#7FD8E0" stroke-width="28"/>'
+           '<path d="M126.5 381.0 A180 180 0 0 1 83.0 305.6" stroke="#F7F3EA" stroke-width="28"/>'
+           '<path d="M256 256 L167.7 205" stroke="#F7F3EA" stroke-width="51"/>'
+           '<path d="M256 256 L389.4 179" stroke="#FF6A3D" stroke-width="51"/>'
+           '</g>'
+           '<circle cx="256" cy="256" r="48" fill="#FF6A3D"/>'
+           '<circle cx="256" cy="256" r="28" fill="#F7F3EA"/>'
+           '<circle cx="256" cy="436" r="23" fill="#7FD8E0"/></svg>')
     (ROOT / 'ui' / 'icon.svg').write_text(svg, encoding='utf-8')
     (ROOT / 'ui' / 'icon-maskable.svg').write_text(
         svg.replace('viewBox="0 0 512 512"', 'viewBox="-64 -64 640 640"'), encoding='utf-8')

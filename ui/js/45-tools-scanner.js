@@ -254,7 +254,7 @@ camHud(true);camMeta();
 var ok=false;try{var c=S.track.getCapabilities?S.track.getCapabilities():null;ok=!!(c&&c.torch);}catch(e){}
 $('scTorch').style.display=ok?'grid':'none';
 }).catch(function(e){
-var map={NotAllowedError:'Δεν δόθηκε άδεια κάμερας.',NotFoundError:'Δεν βρέθηκε κάμερα.',NotReadableError:'Η κάμερα χρησιμοποιείται αλλού.',SecurityError:'Το περιβάλλον δεν επιτρέπει κάμερα.'};
+var map={NotAllowedError:'Δεν δόθηκε άδεια κάμερας. Android: Ρυθμίσεις → Εφαρμογές → Rhythmos → Άδειες → Κάμερα → Να επιτρέπεται.',NotFoundError:'Δεν βρέθηκε κάμερα.',NotReadableError:'Η κάμερα χρησιμοποιείται αλλού.',SecurityError:'Το περιβάλλον δεν επιτρέπει κάμερα.'};
 camFail((map[e&&e.name]||('Σφάλμα κάμερας: '+(e&&e.name||'άγνωστο')))+' Εναλλακτικά φόρτωσε φωτογραφίες.');
 });}
 function camStop(){
