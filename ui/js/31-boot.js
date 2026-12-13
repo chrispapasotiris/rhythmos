@@ -152,7 +152,17 @@ state.__rhCleanV2=true;
 state.__rhInitAt=state.__rhInitAt||Date.now();
 saveState();
 })();
-if(state.onboardingComplete){rhObNodes().forEach(function(n){try{n.remove();}catch(e){}});rhObUnlock();}
+function rhSplashBye(){
+  var s=document.getElementById('rhSplash');
+  if(!s||s.dataset.bye)return;s.dataset.bye='1';
+  s.classList.add('bye');
+  setTimeout(function(){try{s.remove();}catch(e){}},300);
+}
+window.rhSplashBye=rhSplashBye;
+if(state.onboardingComplete){rhObNodes().forEach(function(n){try{n.remove();}catch(e){}});rhObUnlock();rhSplashBye();}
+else{try{showOnboarding();}catch(e){}rhSplashBye();}
+window.addEventListener('load',function(){setTimeout(rhSplashBye,400);});
+setTimeout(rhSplashBye,2500);
 document.addEventListener('keydown',function(ev){
 if(ev.key==='Escape'&&rhObNodes().length)rhObFinish();
 });

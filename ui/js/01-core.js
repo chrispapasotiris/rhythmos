@@ -479,7 +479,46 @@ function notify(title,body,sticky){if(state.settings.notifications&&'Notificatio
 function beep(){if(!state.settings.sound)return;try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();const o=audioCtx.createOscillator();const g=audioCtx.createGain();o.connect(g);g.connect(audioCtx.destination);o.type='sine';o.frequency.setValueAtTime(620,audioCtx.currentTime);o.frequency.exponentialRampToValueAtTime(880,audioCtx.currentTime+.14);g.gain.setValueAtTime(.0001,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.12,audioCtx.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+.32);o.start();o.stop(audioCtx.currentTime+.34);}catch(e){}}
 function showToast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2300);}
 var rhObLive=null;
-function showOnboarding(){if(state.onboardingComplete||rhObLive)return;rhObLive=1;const steps=[{icon:'⏱',title:'Καλώς ήρθες στον Ρυθμό',text:'Χρονοδιαχείριση για φοιτητές: όρια, στόχοι, pomodoro και στατιστικά, όλα σε ένα μέρος.'},{icon:'🧭',title:'Πέντε καρτέλες',text:'Ημέρα: overview, πλάνο, προτάσεις. Δραστηριότητες: χρονόμετρα και μαθήματα. Πρόγραμμα: timeline και φορτίο. Ανάλυση: στατιστικά. Ρυθμίσεις.'},{icon:'🍅',title:'Pomodoro με καταγραφή',text:'Ξεκίνα κύκλο, διάλεξε μάθημα, και ο χρόνος καταγράφεται αυτόματα εκεί. Ρύθμισε focus και διάλειμμα όπως θες.'}];let cur=0;const ov=document.createElement('div');ov.className='onboarding-overlay';function rs(){const s=steps[cur];ov.innerHTML=`<div class="onboarding-step"><div class="onboarding-icon">${s.icon}</div><h2>${s.title}</h2><p>${s.text}</p><div class="onboarding-dots">${steps.map((_,i)=>`<div class="onboarding-dot ${i===cur?'active':''}"></div>`).join('')}</div><div class="onboarding-actions">${cur>0?`<button class="btn btn-ghost" onclick="prevOb()">Πίσω</button>`:`<button class="btn btn-ghost" onclick="skipOb()">Παράλειψη</button>`}<button class="btn btn-primary" onclick="${cur===steps.length-1?'doneOb()':'nextOb()'}">${cur===steps.length-1?'Ξεκίνα':'Συνέχεια'}</button></div>`;}window.nextOb=()=>{cur++;rs();};window.prevOb=()=>{cur--;rs();};window.skipOb=()=>doneOb();window.doneOb=()=>{state.onboardingComplete=true;rhObLive=null;saveState();ov.remove();showToast('Καλώς ήρθες!');};document.body.appendChild(ov);rs();}
+function showOnboarding(){
+  if(state.onboardingComplete||rhObLive)return;rhObLive=1;
+  var steps=[
+    {icon:'⏱',title:'Καλώς ήρθες στον Ρυθμό',text:'Χρονοδιαχείριση για φοιτητές: όρια, στόχοι, pomodoro και στατιστικά, όλα σε ένα μέρος.'},
+    {icon:'🧭',title:'Πέντε καρτέλες',text:'Ημέρα: overview, πλάνο, προτάσεις. Δραστηριότητες: χρονόμετρα και μαθήματα. Πρόγραμμα: timeline και φορτίο. Ανάλυση: στατιστικά. Ρυθμίσεις.'},
+    {icon:'🍅',title:'Pomodoro με καταγραφή',text:'Ξεκίνα κύκλο, διάλεξε μάθημα, και ο χρόνος καταγράφεται αυτόματα εκεί. Ρύθμισε focus και διάλειμμα όπως θες.'}
+  ];
+  var cur=0;
+  var ov=document.createElement('div');ov.className='onboarding-overlay';ov.id='rhOnboarding';
+  var step=document.createElement('div');step.className='onboarding-step';
+  var ic=document.createElement('div');ic.className='onboarding-icon';
+  var h2=document.createElement('h2');
+  var p=document.createElement('p');
+  var dots=document.createElement('div');dots.className='onboarding-dots';
+  var acts=document.createElement('div');acts.className='onboarding-actions';
+  var bBack=document.createElement('button');bBack.type='button';bBack.className='btn btn-ghost';
+  var bNext=document.createElement('button');bNext.type='button';bNext.className='btn btn-primary';
+  acts.appendChild(bBack);acts.appendChild(bNext);
+  step.appendChild(ic);step.appendChild(h2);step.appendChild(p);step.appendChild(dots);step.appendChild(acts);
+  ov.appendChild(step);document.body.appendChild(ov);
+  function rs(){
+    var s=steps[cur];
+    ic.textContent=s.icon;h2.textContent=s.title;p.textContent=s.text;
+    dots.innerHTML='';
+    steps.forEach(function(_,i){var d=document.createElement('div');d.className='onboarding-dot'+(i===cur?' active':'');dots.appendChild(d);});
+    bBack.textContent=cur>0?'Πίσω':'Παράλειψη';
+    bNext.textContent=cur===steps.length-1?'Ξεκίνα':'Συνέχεια';
+  }
+  function finish(){state.onboardingComplete=true;rhObLive=null;saveState();ov.remove();showToast('Καλώς ήρθες!');}
+  bBack.addEventListener('click',function(){if(cur>0){cur--;rs();}else finish();});
+  bNext.addEventListener('click',function(){if(cur===steps.length-1)finish();else{cur++;rs();}});
+  ov.addEventListener('keydown',function(e){
+    if(e.key==='ArrowRight'&&cur<steps.length-1){cur++;rs();}
+    else if(e.key==='ArrowLeft'&&cur>0){cur--;rs();}
+  });
+  window.nextOb=function(){if(cur<steps.length-1){cur++;rs();}};
+  window.prevOb=function(){if(cur>0){cur--;rs();}};
+  window.skipOb=finish;window.doneOb=finish;
+  rs();
+}
 function resetOnboarding(){state.onboardingComplete=false;rhObLive=null;saveState();showOnboarding();}
 
 var APP_VERSION='3.0.0';

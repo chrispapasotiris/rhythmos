@@ -40,6 +40,11 @@ if "androidx.core.content.FileProvider" not in t:
     t = t[: m.end()] + prov + t[m.end():]
     print("android-post: FileProvider added")
 man.write_text(t, encoding="utf-8")
+t = man.read_text(encoding="utf-8")
+t2 = re.sub(r'android:label="(?!@)[^"]*"', 'android:label="@string/app_name"', t)
+if t2 != t:
+    man.write_text(t2, encoding="utf-8")
+    print("android-post: literal android:label -> @string/app_name")
 
 xml = GEN / "app" / "src" / "main" / "res" / "xml"
 xml.mkdir(parents=True, exist_ok=True)

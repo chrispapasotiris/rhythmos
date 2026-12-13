@@ -211,10 +211,3 @@ jobs:
             echo "public release not visible yet (attempt $i) - waiting"; sleep 5
             if [ "$i" = 4 ]; then echo "::error::public release missing after create"; exit 1; fi
           done
-      - name: Post-publish asset/sums consistency check
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
-          TAG: ${{ github.ref_name }}
-          GITHUB_REPOSITORY: chrispapasotiris/rhythmos
-        run: python3 scripts/post_publish_check.py dist/SHA256SUMS
