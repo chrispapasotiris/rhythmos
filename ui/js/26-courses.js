@@ -137,7 +137,6 @@ return html;
 function rhMonthlyInner(){
 ensureMonth();
 var h='';
-if(!MONTHLY_DEFS.length)h+='<div class="rh-empty">Καμία μηνιαία επιλογή. Πάτα + για να ορίσεις π.χ. έξοδο ή σινεμά.</div>';
 MONTHLY_DEFS.forEach(function(m){
 var on=!!state.monthly.items[m.id];
 h+='<div class="setting-row"><div><strong>'+esc(m.name)+'</strong><span class="muted">'+fmtHM((m.hours||0)*60)+'</span></div>'

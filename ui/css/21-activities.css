@@ -55,3 +55,19 @@
 .act-grid3 .card.activity .actions .btn-ghost-danger{right:8px}
 .act-grid3 .card.activity .actions .btn-ghost{right:30px}
 @media(max-width:700px){.act-grid3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* TILES v2 — η διάταξη πλέγματος = καθαρά χρωματιστά τετράγωνα, χωρίς κουμπιά */
+.rh-tile-tag{display:none}
+.act-grid3 .card.activity{position:relative;aspect-ratio:1/1;border-radius:16px;padding:0;margin:0;overflow:hidden;background:var(--accent);color:var(--ink,#fff);cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;border:0;box-shadow:0 4px 14px rgba(15,23,42,.18)}
+.act-grid3 .card.activity>*{display:none!important}
+.act-grid3 .card.activity>.rh-tile-tag{display:flex!important;align-items:center;justify-content:center;width:100%;height:100%;font-size:clamp(1.1rem,4.6vw,1.9rem);font-weight:800;letter-spacing:.06em;color:inherit;text-transform:uppercase}
+.act-grid3 .card.activity.running{box-shadow:inset 0 0 0 3px var(--ink,#fff),0 6px 18px rgba(15,23,42,.28);animation:rhTilePulse 1.7s ease-in-out infinite}
+.act-grid3 .card.activity.running>.rh-tile-tag::after{content:'';position:absolute;top:10px;right:10px;width:9px;height:9px;border-radius:50%;background:var(--ink,#fff);animation:rhTileDot 1.2s ease-in-out infinite}
+@keyframes rhTilePulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.12)}}
+@keyframes rhTileDot{0%,100%{opacity:1}50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.act-grid3 .card.activity.running,.act-grid3 .card.activity.running>.rh-tile-tag::after{animation:none}}
+/* το native color input χωρίς γκρι ραφή/περίγραμμα στο κέντρο */
+input[type=color]{-webkit-appearance:none;appearance:none;border:0;padding:0}
+input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+input[type=color]::-webkit-color-swatch{border:0;border-radius:10px}
+input[type=color]::-moz-color-swatch{border:0;border-radius:10px}

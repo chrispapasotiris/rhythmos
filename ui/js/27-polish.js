@@ -102,7 +102,9 @@ else if(Array.isArray(def.milestones)&&def.milestones.length)note='Ορόσημ�
 else if(def.hard)note='Σκληρό όριο '+fmtHM(info.dailyCap)+'.';
 var cat=(typeof catById==='function')?catById(def.categoryId||'organize'):null;
 var sub=(cat?'<span class="rh-cat-dot" style="background:'+cat.color+'"></span>'+esc(cat.name):'')+(def.desc?(cat?' · ':'')+esc(def.desc):'');
-return '<article class="card activity '+(isActive?'running':'')+'" data-cat="'+(def.categoryId||'organize')+'" data-name="'+esc(String(def.name||'').toLowerCase())+'" style="--accent:'+pr.a+';--accent2:'+pr.b+';--ink:'+rhInk(pr.a)+';animation-delay:'+(index*0.03)+'s">'
+var tile=!!(state.ui&&state.ui.actView==='grid3');
+return '<article class="card activity '+(isActive?'running':'')+'" data-cat="'+(def.categoryId||'organize')+'" data-name="'+esc(String(def.name||'').toLowerCase())+'" style="--accent:'+pr.a+';--accent2:'+pr.b+';--ink:'+rhInk(pr.a)+';animation-delay:'+(index*0.03)+'s" onclick="rhTileTap(event,\'fixed\',\''+def.id+'\')"'+(tile?' tabindex="0" role="button" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();rhTileTap(event,\'fixed\',\''+def.id+'\');}"':'')+'>'
++'<span class="rh-tile-tag" aria-hidden="true">'+esc(String(def.short||def.name.charAt(0)).toUpperCase())+'</span>'
 +'<div class="activity-head"><div class="icon">'+esc(def.short||def.name.charAt(0))+'</div>'
 +'<div class="activity-title"><h3>'+esc(def.name)+'</h3><p>'+sub+'</p></div>'
 +'<span class="pill '+sc+'">'+st+'</span></div>'
@@ -123,7 +125,7 @@ var d=c||{name:(prefill&&prefill.name)||'',short:'',hours:0,totalHours:0,type:'c
 var mk=d.type==='makeup',act=!!d.active;
 var catOpts=ACT_CATS.map(function(k){return '<option value="'+k.id+'"'+(k.id==='study'?' selected':'')+'>'+k.name+'</option>';}).join('');
 var body='<div class="field"><label>Κατηγορία</label><select id="sCat">'+catOpts+'</select></div>'
-+'<div class="field"><label>Όνομα μαθήματος</label><input id="sName" value="'+esc(d.name)+'" oninput="rhNamePrev(\'sName\',\'sColor\')" placeholder="π.χ. Κβαντική Μηχανική 1"></div>'
++'<div class="field"><label>Όνομα μαθήματος</label><input id="sName" value="'+esc(d.name)+'" oninput="rhNamePrev(\'sName\',\'sColor\')"></div>'
 +'<div class="field"><label>Σύντομο γράμμα</label><input id="sShort" maxlength="2" value="'+esc(d.short||'')+'"></div>'
 +'<div class="field"><label>Χρώμα</label>'+rhSwatchRow('sColor',d.color||'#4f46e5')+'</div>'
 +'<div class="rh-two"><div class="field"><label>Εβδομαδιαίος στόχος (ώρες)</label><input id="sWeek" type="number" min="0" max="80" step="0.5" value="'+(d.hours||0)+'"></div>'

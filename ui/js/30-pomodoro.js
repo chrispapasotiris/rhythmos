@@ -174,7 +174,7 @@ if(nm)last='<div class="rh-pomo-last">Τελευταίο: <b>'+esc(nm)+'</b> · 
 var acts='<button class="btn btn-primary" onclick="openPomodoroSetup(\'start\')">'+(ph?'Νέος κύκλος':'Έναρξη κύκλου')+'</button>';
 if(ph)acts+='<button class="btn btn-ghost" onclick="openFocusOverlay()">Οθόνη</button>';
 return '<div class="rh-pomo-head"><div class="rh-pomo-badge">🍅</div>'
-+'<div><h3>Pomodoro</h3><p>Άλλαξε τις τιμές επιτόπου · έναρξη από το κουμπί κάτω</p></div>'+pill+'</div>'
++'<div><h3>Pomodoro</h3></div>'+pill+'</div>'
 +'<div class="rh-pomo-stats">'+rhCardStep('focus','Focus',pm.focusMin,5)+rhCardStep('break','Διάλειμμα',pm.breakMin,1)+rhCardStep('long','Μεγάλο',pm.longBreakMin,5)+'</div>'
 +'<div class="rh-cyc-row"><div class="lb"><b>Κύκλοι πριν το μεγάλο</b>Τώρα: '+n+' '+(n===1?'κύκλος':'κύκλοι')+'</div>'
 +'<div class="rh-cyc-ctl"><button type="button" onclick="rhPomoCardAdj(\'cycles\',-1)" aria-label="Λιγότεροι κύκλοι">−</button><b>'+n+'</b><button type="button" onclick="rhPomoCardAdj(\'cycles\',1)" aria-label="Περισσότεροι κύκλοι">+</button></div></div>'

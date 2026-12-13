@@ -3218,6 +3218,7 @@ dependencies = [
  "ed25519-dalek",
  "hex",
  "jni",
+ "ndk-context",
  "pbkdf2",
  "rand 0.8.8",
  "reqwest 0.12.28",

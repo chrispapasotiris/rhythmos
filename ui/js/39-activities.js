@@ -166,9 +166,11 @@ function rhStudyCard(c,index){
   var btn=on?'<button class="btn btn-warn" onclick="stopActive(false)">Διακοπή</button>'
             :'<button class="btn btn-primary" onclick="startCourse(\''+c.id+'\')">Έναρξη</button>';
   var ink=(typeof rhInk==='function')?rhInk(c.color):'#fff';
+  var tile=!!(state.ui&&state.ui.actView==='grid3');
   return '<article class="card activity'+(on?' running':'')+'" data-cat="'+(mk?'makeup':'study')
     +'" data-name="'+esc(String(c.name||'').toLowerCase())+'" style="--accent:'+c.color
-    +';--accent2:'+(c.color2||c.color)+';--ink:'+ink+';animation-delay:'+(index*0.03)+'s">'
+    +';--accent2:'+(c.color2||c.color)+';--ink:'+ink+';animation-delay:'+(index*0.03)+'s" onclick="rhTileTap(event,\'course\',\''+c.id+'\')"'+(tile?' tabindex="0" role="button" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();rhTileTap(event,\'course\',\''+c.id+'\');}"':'')+'>'
+    +'<span class="rh-tile-tag" aria-hidden="true">'+esc(String(c.short||c.name.charAt(0)).toUpperCase())+'</span>'
     +'<div class="activity-head"><div class="icon">'+esc(c.short||c.name.charAt(0))+'</div>'
     +'<div class="activity-title"><h3>'+esc(c.name)+'</h3><p><span class="rh-cat-dot" style="background:'
     +(mk?'#0ea5e9':'#6366f1')+'"></span>'+(mk?'Εμβόλιμη':'Μάθημα')+' · '+(c.hours||0)+'ω / εβδομάδα</p></div>'
@@ -193,7 +195,7 @@ function rhStudyEditor(id){
   var mk=c?c.type==='makeup':false,act=c?c.active!==false:true;
   var col=c?(c.color||'#6366f1'):'#6366f1';
   var body='<div class="field"><label>Όνομα μαθήματος</label><input id="sName" value="'
-    +(c?esc(c.name):'')+'" placeholder="π.χ. Κβαντική Μηχανική" maxlength="48"></div>'
+    +(c?esc(c.name):'')+'" maxlength="48"></div>'
     +'<div class="field"><label>Σύντομο (1–3 γράμματα)</label><input id="sShort" value="'
     +(c?esc(c.short||''):'')+'" maxlength="3"></div>'
     +'<div class="field"><label>Εβδομαδιαίος στόχος (ώρες)</label><input id="sHours" type="number" min="0" max="80" step="0.5" value="'
@@ -248,7 +250,7 @@ function openFixedEditor(id){
   }).join('');
   var col=d?(d.color||'#6366f1'):'#6366f1';
   var body='<div class="field"><label>Όνομα</label><input id="fName" value="'
-    +(d?esc(d.name):'')+'" placeholder="π.χ. Γυμναστήριο" maxlength="40"></div>'
+    +(d?esc(d.name):'')+'" maxlength="40"></div>'
     +'<div class="field"><label>Σύντομο (1–3 γράμματα)</label><input id="fShort" value="'
     +(d?esc(d.short||''):'')+'" maxlength="3"></div>'
     +'<div class="field"><label>Κατηγορία</label><select id="fCat">'+opts+'</select>'
@@ -301,7 +303,7 @@ function rhMonthlyInner(){
     +'<div class="stat-box"><span>Διαθέσιμο τον μήνα</span><strong class="'+(free-sel<0?'text-danger':'text-success')+'">'
     +fmtHM(Math.max(0,free-sel))+'</strong></div></div>';
   if(!MONTHLY_DEFS.length)
-    return h+'<div class="rh-empty">Καμία μηνιαία επιλογή. Πάτα «+ Νέα μηνιαία» για κάτι που κάνεις λίγες φορές τον μήνα.</div>';
+    return h;
   h+='<div class="stack" style="margin-top:10px">';
   MONTHLY_DEFS.forEach(function(m){
     var on=!!state.monthly.items[m.id];
@@ -394,6 +396,13 @@ html+='<div class="card" id="rh-monthly-card"><h3>Μηνιαίες επιλογ�
 return html;
 }
 
+/* TILES v2: στη διάταξη πλέγματος κάθε τετράγωνο πλακίδιο = ένα πάτημα έναρξη, ξανά = διακοπή. */
+function rhTileTap(e,kind,id){
+  if(!(state.ui&&state.ui.actView==='grid3'))return;
+  if(e&&e.target&&e.target.closest&&e.target.closest('button,input,select,a,.rh-grip'))return;
+  if(state.active&&state.active.type===kind&&state.active.id===id){stopActive();return;}
+  if(kind==='fixed')startFixed(id);else startCourse(id);
+}
 rhStudyInit();
 saveState();
 /* ===== ΤΕΛΟΣ ΔΡΑΣΤΗΡΙΟΤΗΤΩΝ v2 ===== */

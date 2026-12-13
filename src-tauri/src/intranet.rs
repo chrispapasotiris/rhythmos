@@ -16,37 +16,49 @@ const AUTHORITY: &str = "app.intranet.mobile.bridge";
 mod android {
     use jni::objects::{JObject, JString, JValue};
     use jni::JNIEnv;
-    use std::time::Duration;
 
     const AUTHORITY: &str = "app.intranet.mobile.bridge";
 
-    fn clear_exc(env: &mut JNIEnv) -> Result<(), String> {
+    /// Clear any pending Java exception; SecurityException gets the contract message.
+    fn exc(env: &mut JNIEnv) -> Result<(), String> {
         if env.exception_check().unwrap_or(false) {
-            let _ = env.exception_describe();
+            let sec = env
+                .exception_occurred()
+                .ok()
+                .map(|e| {
+                    env.is_instance_of(&e, "java/lang/SecurityException")
+                        .unwrap_or(false)
+                })
+                .unwrap_or(false);
             let _ = env.exception_clear();
-            return Err(
-                "SecurityException: απαιτείται ίδια υπογραφή APK και στις δύο εφαρμογές.".into(),
-            );
+            return Err(if sec {
+                "SecurityException: απαιτείται ίδια υπογραφή APK και στις δύο εφαρμογές.".into()
+            } else {
+                "Σφάλμα Java κατά την κλήση του Intranet bridge.".into()
+            });
         }
         Ok(())
     }
 
-    fn with_ctx<T, F>(app: &tauri::AppHandle, f: F) -> Result<T, String>
+    /// Attach this thread to the JVM tao already initialised (ndk-context) and
+    /// hand the Activity jobject to the closure as a plain android.content.Context.
+    fn with_env<T, F>(f: F) -> Result<T, String>
     where
-        T: Send + 'static,
-        F: FnOnce(&mut JNIEnv, &JObject) -> Result<T, String> + Send + 'static,
+        F: FnOnce(&mut JNIEnv, &JObject) -> Result<T, String>,
     {
-        let (tx, rx) = std::sync::mpsc::channel();
-        app.run_on_android_context(move |ctx| {
-            let r = f(&mut ctx.env, &ctx.activity);
-            let _ = tx.send(r);
-        });
-        rx.recv_timeout(Duration::from_secs(6))
-            .map_err(|_| "Το Intranet δεν απάντησε (timeout).".to_string())?
+        let ctx = ndk_context::android_context();
+        let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.map_err(|e| e.to_string())?;
+        let mut env = vm
+            .attach_current_thread_permanently()
+            .map_err(|e| e.to_string())?;
+        let act = unsafe { JObject::from_raw(ctx.context().cast()) };
+        let r = f(&mut env, &act);
+        let _ = exc(&mut env);
+        r
     }
 
-    pub fn detect(app: &tauri::AppHandle) -> Result<bool, String> {
-        with_ctx(app, |env, act| {
+    pub fn detect() -> Result<bool, String> {
+        with_env(|env, act| {
             let pm = env
                 .call_method(
                     act,
@@ -57,7 +69,7 @@ mod android {
                 .map_err(|e| e.to_string())?
                 .l()
                 .map_err(|e| e.to_string())?;
-            clear_exc(env)?;
+            exc(env)?;
             let auth = env.new_string(AUTHORITY).map_err(|e| e.to_string())?;
             let info = env
                 .call_method(
@@ -69,15 +81,13 @@ mod android {
                 .map_err(|e| e.to_string())?
                 .l()
                 .map_err(|e| e.to_string())?;
-            clear_exc(env)?;
+            exc(env)?;
             Ok(!info.is_null())
         })
     }
 
-    pub fn call(app: &tauri::AppHandle, method: &str, args: &str) -> Result<String, String> {
-        let method = method.to_string();
-        let args = args.to_string();
-        with_ctx(app, move |env, act| {
+    pub fn call(method: &str, args: &str) -> Result<String, String> {
+        with_env(|env, act| {
             let resolver = env
                 .call_method(
                     act,
@@ -88,26 +98,12 @@ mod android {
                 .map_err(|e| e.to_string())?
                 .l()
                 .map_err(|e| e.to_string())?;
-            clear_exc(env)?;
-            let uri_str = env
-                .new_string(format!("content://{AUTHORITY}"))
-                .map_err(|e| e.to_string())?;
-            let uri = env
-                .call_static_method(
-                    "android/net/Uri",
-                    "parse",
-                    "(Ljava/lang/String;)Landroid/net/Uri;",
-                    &[JValue::Object(&uri_str)],
-                )
-                .map_err(|e| e.to_string())?
-                .l()
-                .map_err(|e| e.to_string())?;
-            clear_exc(env)?;
+            exc(env)?;
             let bundle = env
                 .new_object("android/os/Bundle", "()V", &[])
                 .map_err(|e| e.to_string())?;
             let key = env.new_string("json").map_err(|e| e.to_string())?;
-            let val = env.new_string(&args).map_err(|e| e.to_string())?;
+            let val = env.new_string(args).map_err(|e| e.to_string())?;
             env.call_method(
                 &bundle,
                 "putString",
@@ -115,15 +111,16 @@ mod android {
                 &[JValue::Object(&key), JValue::Object(&val)],
             )
             .map_err(|e| e.to_string())?;
-            clear_exc(env)?;
-            let m = env.new_string(&method).map_err(|e| e.to_string())?;
+            exc(env)?;
+            let auth = env.new_string(AUTHORITY).map_err(|e| e.to_string())?;
+            let m = env.new_string(method).map_err(|e| e.to_string())?;
             let out = env
                 .call_method(
                     &resolver,
                     "call",
-                    "(Landroid/net/Uri;Ljava/lang/String;Ljava/lang/String;Landroid/os/Bundle;)Landroid/os/Bundle;",
+                    "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Landroid/os/Bundle;)Landroid/os/Bundle;",
                     &[
-                        JValue::Object(&uri),
+                        JValue::Object(&auth),
                         JValue::Object(&m),
                         JValue::Object(&JObject::null()),
                         JValue::Object(&bundle),
@@ -132,7 +129,7 @@ mod android {
                 .map_err(|e| e.to_string())?
                 .l()
                 .map_err(|e| e.to_string())?;
-            clear_exc(env)?;
+            exc(env)?;
             if out.is_null() {
                 return Err("Κενό αποτέλεσμα από το Intranet (άδειο φίλτρο).".into());
             }
@@ -146,7 +143,7 @@ mod android {
                 .map_err(|e| e.to_string())?
                 .l()
                 .map_err(|e| e.to_string())?;
-            clear_exc(env)?;
+            exc(env)?;
             if js.is_null() {
                 return Ok("null".into());
             }
@@ -161,14 +158,15 @@ mod android {
 
 /// Provider present? False everywhere except Android with the Intranet app.
 #[tauri::command]
-pub fn intranet_detect(app: tauri::AppHandle) -> bool {
+pub fn intranet_detect() -> bool {
     #[cfg(target_os = "android")]
     {
-        android::detect(&app).unwrap_or(false)
+        let _ = AUTHORITY;
+        android::detect().unwrap_or(false)
     }
     #[cfg(not(target_os = "android"))]
     {
-        let _ = (app, AUTHORITY);
+        let _ = AUTHORITY;
         false
     }
 }
@@ -176,18 +174,15 @@ pub fn intranet_detect(app: tauri::AppHandle) -> bool {
 /// Raw bridge `call(method, argsJson)` -> response JSON string.
 /// Methods: handshake, categories, artists, videos, audio, item, report, endSession.
 #[tauri::command]
-pub fn intranet_call(
-    app: tauri::AppHandle,
-    method: String,
-    args: String,
-) -> Result<String, String> {
+pub fn intranet_call(method: String, args: String) -> Result<String, String> {
     #[cfg(target_os = "android")]
     {
-        android::call(&app, &method, &args)
+        let _ = AUTHORITY;
+        android::call(&method, &args)
     }
     #[cfg(not(target_os = "android"))]
     {
-        let _ = (app, method, args, AUTHORITY);
+        let _ = (method, args, AUTHORITY);
         Err("Το Intranet bridge υπάρχει μόνο σε Android.".into())
     }
 }
