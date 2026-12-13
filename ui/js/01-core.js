@@ -335,6 +335,7 @@ function renderSettings(){
     <div class="setting-row"><div><strong>Ρυθμίσεις Pomodoro</strong><span class="muted">Focus ${pm.focusMin}λ · Διάλειμμα ${pm.breakMin}λ · Μεγάλο ${pm.longBreakMin}λ</span></div>${P().phase?`<button class="btn btn-stop" onclick="abortPomodoro()">Τερματισμός</button>`:''}<button class="btn btn-primary" onclick="openPomodoroSetup()">Νέος κύκλος</button></div>
     <p class="note">Ο κύκλος καταγράφει τον χρόνο αυτόματα στο μάθημα που θα επιλέξεις. Μετά από 4 κύκλους προτείνεται μεγάλο διάλειμμα.</p>
   </div>
+  ${rhWellnessCardHTML()}
   <div class="section-title">Onboarding</div>
   <div class="card"><div class="setting-row"><div><strong>Εισαγωγικά screens</strong><span class="muted">Δείξε τα ξανά.</span></div><button class="btn btn-ghost" onclick="resetOnboarding()">Εμφάνιση</button></div></div>
   <div class="section-title">Μηνιαίες επιλογές</div>

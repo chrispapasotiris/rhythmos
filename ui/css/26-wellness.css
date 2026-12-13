@@ -1,0 +1,8 @@
+/* Ευεξία μελέτης — companion module χώρος */
+#rhWellRoot{position:fixed;inset:0;z-index:1200;background:var(--body-bg);display:none;flex-direction:column}
+#rhWellRoot .rw-bar{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;border-bottom:1px solid var(--line);background:var(--header-bg1)}
+#rhWellRoot .rw-title{font-size:.95rem;letter-spacing:.04em}
+#rhWellRoot .rw-dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:0 0 auto}
+#rhWellRoot .rw-dot.live{background:var(--success);box-shadow:0 0 8px var(--success)}
+#rhWellRoot iframe{flex:1;width:100%;border:0;background:#02101a}
+#rhWellConsent{align-items:center;justify-content:center;padding:20px}
