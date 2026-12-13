@@ -17,9 +17,9 @@ mod import_guard;
 mod intranet;
 mod storage;
 mod sync;
-mod wellness;
 mod tools;
 mod updater;
+mod wellness;
 
 use tauri::Manager;
 

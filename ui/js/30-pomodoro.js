@@ -219,7 +219,7 @@ p.cycleCount=before+1;
 p.phase='break';p.phaseEndsAt=Date.now()+pm.breakMin*60000;
 if(window.rhIntranet)window.rhIntranet.suggest();
 saveState();
-pushAlert({title:'Κύκλος ολοκληρώθηκε',message:'Διάλειμμα '+pm.breakMin+'λ.',buttons:[{text:'Εντάξει',class:'btn-primary'},{text:'Παράλειψη',class:'btn-ghost',onClick:function(){startNextCycle();}}]});
+pushAlert({title:'Κύκλος ολοκληρώθηκε',message:'Διάλειμμα '+pm.breakMin+'λ.',buttons:[{text:'Εντάξει',class:'btn-primary',onClick:function(){if(typeof rhEndSheet==='function')rhEndSheet('cycle');}},{text:'Παράλειψη',class:'btn-ghost',onClick:function(){startNextCycle();}}]});
 render();try{updateFocusOverlay(true);}catch(e){}
 }
 var n=rhCycles(),cc=P().cycleCount||before+1;

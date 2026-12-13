@@ -336,6 +336,8 @@ function renderSettings(){
     <p class="note">Ο κύκλος καταγράφει τον χρόνο αυτόματα στο μάθημα που θα επιλέξεις. Μετά από 4 κύκλους προτείνεται μεγάλο διάλειμμα.</p>
   </div>
   ${rhWellnessCardHTML()}
+  <div class="section-title">Προτάσεις & γνώση</div>
+  <div class="card"><div class="setting-row"><div><strong>Προτάσεις στο τέλος κύκλου/συνεδρίας</strong><span class="muted">Βικιπαίδεια in-app ή brainstorming μετά από κάθε κύκλο.</span></div><button class="switch ${state.settings.endSheet===false?'':'on'}" onclick="rhToggleEndSheet()"></button></div><div class="actions" style="margin-top:10px"><button class="btn btn-ghost" onclick="rhWikiOpen()">Βικιπαίδεια</button><button class="btn btn-ghost" onclick="rhBrainOpen()">Brainstorming</button></div></div>
   <div class="section-title">Onboarding</div>
   <div class="card"><div class="setting-row"><div><strong>Εισαγωγικά screens</strong><span class="muted">Δείξε τα ξανά.</span></div><button class="btn btn-ghost" onclick="resetOnboarding()">Εμφάνιση</button></div></div>
   <div class="section-title">Μηνιαίες επιλογές</div>
@@ -451,7 +453,7 @@ function doStart(type,id){
 }
 function startFixed(id){if(state.active){showToast('Τρέχει άλλο.');return;}const info=fixedInfo(id);if(!info)return;if(info.def.hard&&info.dayMin>=info.hardLimit-0.05){pushAlert({title:`${info.def.name}: όριο`,message:`Μέγιστο ${fmtPrecise(info.hardLimit)}.`});return;}if(id==='relax'&&info.dayMin>=info.dailyCap-0.05){if(!info.canOver){pushAlert({title:'Χαλάρωση',message:`${info.overs}/${info.allowed} υπερβάσεις.`});return;}confirmModal('Υπέρβαση',`Ήδη ${fmtPrecise(info.dayMin)}. Συνέχεια έως ${fmtPrecise(info.double)}.`,()=>doStart('fixed',id),'Συνέχεια');return;}if(!info.def.hard&&info.dayRemaining<=0){confirmModal('Υπέρβαση',`${info.def.name}: όριο εξαντλήθηκε.`,()=>doStart('fixed',id),'Έναρξη');return;}doStart('fixed',id);}
 function startCourse(id){if(state.active){showToast('Τρέχει άλλο.');return;}const c=state.courses.find(x=>x.id===id);if(!c||!c.active)return;if(c.off.includes(mondayIndex())){pushAlert({title:'Ρεπό',message:`Σήμερα ρεπό για ${c.name}.`});return;}const info=courseInfo(c);if(info.targetMin>0&&info.weekMin>=info.targetMin-0.05){confirmModal('Στόχος',`Ήδη ${fmtHM(info.weekMin)} από ${fmtHM(info.targetMin)}.`,()=>doStart('course',id),'Συνέχεια');return;}doStart('course',id);}
-function stopActive(auto){const wasPomo=P().phase==='focus';if(wasPomo){P().phase=null;P().phaseEndsAt=0;closeFocusOverlay();}endSession(auto);render();if(!auto)showToast(wasPomo?'Ο κύκλος τερματίστηκε, ο χρόνος καταγράφηκε.':'Ολοκληρώθηκε.');}
+function stopActive(auto){const wasPomo=P().phase==='focus';if(wasPomo){P().phase=null;P().phaseEndsAt=0;closeFocusOverlay();}endSession(auto);render();if(!auto){showToast(wasPomo?'Ο κύκλος τερματίστηκε, ο χρόνος καταγράφηκε.':'Ολοκληρώθηκε.');if(typeof rhEndSheet==='function')rhEndSheet('session');}}
 function toggleMonthly(id){ensureMonth();state.monthly.items[id]=!state.monthly.items[id];saveState();render();}
 function updateSetting(key,value){if(key==='sleepHours')value=clamp(parseFloat(value)||8,4,12);if(key==='relaxOvers')value=clamp(parseInt(value||0,10),0,7);if(key==='heavyDayPct')value=clamp(parseInt(value||85,10),50,100);if(key==='alertPct')value=clamp(parseInt(value||80,10),50,100);if(key==='suggestionLimit')value=clamp(parseInt(value||3,10),1,10);state.settings[key]=value;saveState();render();}
 function toggleSetting(key){state.settings[key]=!state.settings[key];saveState();render();}

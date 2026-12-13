@@ -4,7 +4,7 @@
 Χρονοδιαχείριση για φοιτητές: όρια, στόχοι, pomodoro, πρόγραμμα, ύπνος, στατιστικά, σαρωτής PDF και ήχοι εστίασης.
 **Όλα τα δεδομένα μένουν στη συσκευή.** Καθόλου accounts, καθόλου cloud, καθόλου telemetry.
 
-Έκδοση: **3.0.29** · Άδεια: **PolyForm Noncommercial 1.0.0** · Εικονίδιο: petrol ρολόι με coral δείκτη (γεωμετρία τύπου Google Clock / Proton· adaptive Android + legacy).
+Έκδοση: **3.0.30** · Άδεια: **PolyForm Noncommercial 1.0.0** · Εικονίδιο: petrol ρολόι με coral δείκτη (γεωμετρία τύπου Google Clock / Proton· adaptive Android + legacy).
 
 ## Χαρακτηριστικά
 

@@ -67,7 +67,10 @@ pub struct WellnessHostInfo {
 }
 
 fn info_of(h: &Hub) -> WellnessHostInfo {
-    let exp_ms = now_ms() + h.expires.saturating_duration_since(Instant::now()).as_millis() as u64;
+    let exp_ms = now_ms()
+        + h.expires
+            .saturating_duration_since(Instant::now())
+            .as_millis() as u64;
     let env = serde_json::json!({"v":1,"h":format!("{}:{}",h.ip,h.port),"c":h.code,"e":exp_ms});
     WellnessHostInfo {
         url: format!("http://{}:{}", h.ip, h.port),
@@ -104,7 +107,10 @@ fn norm_code(s: &str) -> String {
 
 /// Returns (code_ok, rate_limited). Updates fail counters on mismatch.
 fn auth(h: &mut Hub, peer: &str, code: &str) -> (bool, bool) {
-    let entry = h.fails.entry(peer.to_string()).or_insert((0, Instant::now()));
+    let entry = h
+        .fails
+        .entry(peer.to_string())
+        .or_insert((0, Instant::now()));
     if entry.1.elapsed() > Duration::from_secs(60) {
         *entry = (0, Instant::now());
     }
@@ -159,7 +165,8 @@ fn serve(mut stream: TcpStream) {
     h.seen = now_ms();
     match route {
         "/wellness/ping" => {
-            let reply = serde_json::json!({"ok":true,"app":"rhythmos-wellness","v":1,"name":host_name()});
+            let reply =
+                serde_json::json!({"ok":true,"app":"rhythmos-wellness","v":1,"name":host_name()});
             http_reply(&mut stream, "200 OK", &reply.to_string());
         }
         "/wellness/state" => {
@@ -175,14 +182,22 @@ fn serve(mut stream: TcpStream) {
         }
         "/wellness/cmd" => {
             if body.len() > MAX_CMD {
-                http_reply(&mut stream, "413 Payload Too Large", "{\"error\":\"oversize\"}");
+                http_reply(
+                    &mut stream,
+                    "413 Payload Too Large",
+                    "{\"error\":\"oversize\"}",
+                );
                 return;
             }
             match serde_json::from_slice::<serde_json::Value>(&body) {
                 Ok(v) if v.is_object() => {
                     h.cmds.push_back(v);
                     let n = h.cmds.len();
-                    http_reply(&mut stream, "200 OK", &format!("{{\"ok\":true,\"queued\":{n}}}"));
+                    http_reply(
+                        &mut stream,
+                        "200 OK",
+                        &format!("{{\"ok\":true,\"queued\":{n}}}"),
+                    );
                 }
                 _ => http_reply(&mut stream, "400 Bad Request", "{\"error\":\"json\"}"),
             }
@@ -207,7 +222,8 @@ fn hub_thread(listener: TcpListener, stop: Arc<AtomicBool>) {
         if let Some(u) = udp.as_ref() {
             if let Ok((n, from)) = u.recv_from(&mut buf) {
                 let txt = String::from_utf8_lossy(&buf[..n]).to_string();
-                if txt.contains("rhythmos-wellness-discover") && is_rfc1918(&from.ip().to_string()) {
+                if txt.contains("rhythmos-wellness-discover") && is_rfc1918(&from.ip().to_string())
+                {
                     let g = HUB.lock().ok();
                     if let Some(Some(h)) = g.as_deref() {
                         let reply = serde_json::json!({"app":"rhythmos-wellness","h":h.ip,"p":h.port,"name":host_name()});
@@ -284,7 +300,9 @@ pub fn wellness_publish(json: String) -> Result<(), String> {
     }
     let v: serde_json::Value = serde_json::from_str(&json).map_err(|_| "json".to_string())?;
     let mut g = HUB.lock().map_err(|_| "lock".to_string())?;
-    let h = g.as_mut().ok_or("Δεν υπάρχει ενεργή συνεδρία ευεξίας στον υπολογιστή.")?;
+    let h = g
+        .as_mut()
+        .ok_or("Δεν υπάρχει ενεργή συνεδρία ευεξίας στον υπολογιστή.")?;
     if let Some(st) = v.get("state") {
         h.state = st.clone();
     }
@@ -351,12 +369,20 @@ pub fn wellness_remote_discover() -> Vec<Discovery> {
         if v.get("app").and_then(|x| x.as_str()) != Some("rhythmos-wellness") {
             continue;
         }
-        let h = v.get("h").and_then(|x| x.as_str()).unwrap_or("").to_string();
+        let h = v
+            .get("h")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string();
         let p = u16::try_from(v.get("p").and_then(|x| x.as_u64()).unwrap_or(0)).unwrap_or(0);
         if !is_rfc1918(&h) || p < 1024 {
             continue;
         }
-        let name = v.get("name").and_then(|x| x.as_str()).unwrap_or("Υπολογιστής").to_string();
+        let name = v
+            .get("name")
+            .and_then(|x| x.as_str())
+            .unwrap_or("Υπολογιστής")
+            .to_string();
         if !out.iter().any(|d| d.h == h && d.p == p) {
             out.push(Discovery { h, p, name });
         }
@@ -389,12 +415,14 @@ fn client() -> Result<reqwest::blocking::Client, String> {
 pub fn wellness_remote_poll(h: String, p: u16, c: String, since: u64) -> Result<String, String> {
     let code = valid_peer(&h, p, &c)?;
     let url = format!("http://{h}:{p}/wellness/state?c={code}&since={since}");
-    let resp = client()?
-        .get(&url)
-        .send()
-        .map_err(|_| "Δεν απαντά ο υπολογιστής. Έλεγξε ότι είναι ανοιχτός και στο ίδιο δίκτυο.".to_string())?;
+    let resp = client()?.get(&url).send().map_err(|_| {
+        "Δεν απαντά ο υπολογιστής. Έλεγξε ότι είναι ανοιχτός και στο ίδιο δίκτυο.".to_string()
+    })?;
     if !resp.status().is_success() {
-        return Err(format!("Ο υπολογιστής απάντησε {}.", resp.status().as_u16()));
+        return Err(format!(
+            "Ο υπολογιστής απάντησε {}.",
+            resp.status().as_u16()
+        ));
     }
     resp.text().map_err(|e| e.to_string())
 }
@@ -413,7 +441,10 @@ pub fn wellness_remote_cmd(h: String, p: u16, c: String, json: String) -> Result
         .send()
         .map_err(|_| "Δεν απαντά ο υπολογιστής.".to_string())?;
     if !resp.status().is_success() {
-        return Err(format!("Ο υπολογιστής απάντησε {}.", resp.status().as_u16()));
+        return Err(format!(
+            "Ο υπολογιστής απάντησε {}.",
+            resp.status().as_u16()
+        ));
     }
     resp.text().map_err(|e| e.to_string())
 }
