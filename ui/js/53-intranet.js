@@ -9,7 +9,14 @@ var avail=false, queue=[], qi=0, cur=null, lastRep=0, cats=[];
 var prefs=(function(){try{return JSON.parse(localStorage.getItem('rh_intranet_prefs')||'{}');}catch(e){return {};}})();
 function savePrefs(){try{localStorage.setItem('rh_intranet_prefs',JSON.stringify(prefs));}catch(e){}}
 function iv(m,a){if(!(window.__TAURI__&&window.__TAURI__.core&&window.__TAURI__.core.invoke))return Promise.reject(new Error('Το Intranet απαιτεί native build.'));return window.__TAURI__.core.invoke(m,a||{});}
-function call(m,a){return iv('intranet_call',{method:m,args:JSON.stringify(a||{})}).then(function(t){return JSON.parse(t);});}
+function call(m,a){return iv('intranet_call',{method:m,args:JSON.stringify(a||{})}).then(function(t){
+  var r=JSON.parse(t);
+  if(r&&r.error)throw new Error(r.error);
+  if(m==='categories')return (r&&r.categories)||[];
+  if(m==='artists')return (r&&r.artists)||[];
+  if(m==='videos'||m==='audio')return (r&&r.items)||[];
+  return r;
+});}
 function el(id){return document.getElementById(id);}
 function stat(m){var s=el('inStat');if(s)s.textContent=m;}
 function media(){return el('inMedia');}
@@ -142,5 +149,5 @@ function library(limit){
     return out.slice(0,8);
   });
 }
-window.rhIntranet={open:open,suggest:suggest,available:function(){return avail;},library:library};
+window.rhIntranet={open:open,suggest:suggest,available:function(){return avail;},library:library,call:call,end:function(){return call('endSession',{});}};
 })();

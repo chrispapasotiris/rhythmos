@@ -24,6 +24,41 @@ mod wellness;
 use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+// ─── Command: wiki_fetch — native relay για τον reader Βικιπαίδειας ───
+// Το WebView fetch μπορεί να μπλοκαριστεί (CSP/CORS/δίκτυο συσκευής)· το relay
+// μιλάει μόνο με *.wikipedia.org / upload.wikimedia.org, https, με όριο χρόνου/μεγέθους.
+#[tauri::command]
+fn wiki_fetch(url: String) -> Result<String, String> {
+    let u = url::Url::parse(&url).map_err(|e| e.to_string())?;
+    if u.scheme() != "https" {
+        return Err("https μόνο".into());
+    }
+    let host = u.host_str().unwrap_or("");
+    if !(host.ends_with(".wikipedia.org") || host == "upload.wikimedia.org") {
+        return Err("μη επιτρεπτός host".into());
+    }
+    let cli = reqwest::blocking::Client::builder()
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let r = cli
+        .get(u)
+        .header(
+            "User-Agent",
+            "Rhythmos/3.0 (study timer; in-app wiki reader)",
+        )
+        .send()
+        .map_err(|e| e.to_string())?;
+    if !r.status().is_success() {
+        return Err(format!("HTTP {}", r.status()));
+    }
+    let t = r.text().map_err(|e| e.to_string())?;
+    if t.len() > 4_000_000 {
+        return Err("υπερβολικό μέγεθος απόκρισης".into());
+    }
+    Ok(t)
+}
+
 pub fn run() {
     let builder = tauri::Builder::default().plugin(tauri_plugin_notification::init());
     #[cfg(desktop)]
@@ -49,6 +84,7 @@ pub fn run() {
             import_guard::validate_backup,
             intranet::intranet_detect,
             intranet::intranet_call,
+            wiki_fetch,
             sync::sync_host_start,
             sync::sync_host_stop,
             sync::sync_host_take,

@@ -48,7 +48,12 @@ function rhWikiHome(){
 }
 function rhWikiApi(params){
   var url='https://'+rhWikiLang+'.wikipedia.org/w/api.php?'+params+'&format=json&origin=*';
-  return fetch(url).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});
+  function viaNative(){
+    if(!(window.__TAURI__&&window.__TAURI__.core&&window.__TAURI__.core.invoke))return Promise.reject(new Error('offline'));
+    return window.__TAURI__.core.invoke('wiki_fetch',{url:url}).then(function(t){return JSON.parse(t);});
+  }
+  /* WebView fetch first· αν μπλοκαριστεί (CSP/CORS/δίκτυο συσκευής) πέφτει στο native relay */
+  return fetch(url).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).catch(viaNative);
 }
 function rhWikiSearch(){
   var q=(document.getElementById('wkQ').value||'').trim();
@@ -58,7 +63,7 @@ function rhWikiSearch(){
   rhWikiApi('action=query&list=search&srsearch='+encodeURIComponent(q)+'&srlimit=8').then(function(d){
     rhWikiResults=(d.query&&d.query.search)||[];
     rhWikiRenderResults();
-  }).catch(function(e){b.innerHTML='<div class="wk-err">Δεν έγινε η αναζήτηση ('+esc(String(e.message||e))+'). Έλεγξε τη σύνδεση.</div>';});
+  }).catch(function(e){b.innerHTML='<div class="wk-err">Δεν έγινε η αναζήτηση ('+esc(String(e.message||e))+'). Έλεγξε σύνδεση/VPN.</div><button type="button" class="btn btn-ghost" id="wkRetry">Δοκιμή ξανά</button>';var rr=document.getElementById('wkRetry');if(rr)rr.onclick=function(){rhWikiSearch();};});
 }
 function rhWikiRenderResults(){
   var b=document.getElementById('wkBody');if(!b)return;
@@ -132,71 +137,6 @@ function rhWikiBack(){
   rhWikiHist.pop();
   if(rhWikiHist.length)rhWikiRead(rhWikiHist[rhWikiHist.length-1],false);
   else rhWikiRenderResults();
-}
-/* ---------- brainstorming + sheet τέλους κύκλου ---------- */
-function rhBrainPrompts(){
-  var course='';
-  try{if(state.active&&state.active.courseId){var c=(state.courses||[]).find(function(x){return x.id===state.active.courseId;});if(c)course=c.name;}}catch(e){}
-  var base=course||'το σημερινό μάθημα';
-  return [
-    'Τι ήταν το πιο σημαντικό σημείο από '+base+'; Γράψ\' το με δικά σου λόγια.',
-    'Ποιο σημείο δεν κατάλαβες πλήρως; Τι θα ρωτούσες αύριο;',
-    'Πού συνδέεται αυτό που μελέτησες με κάτι που ήδη ήξερες;',
-    'Αν έπρεπε να το εξηγήσεις σε πρωτοετή σε 60 δευτερόλεπτα, τι θα έλεγες;'
-  ];
-}
-function rhBrainOpen(){
-  var ov=document.getElementById('rhBrainRoot');
-  if(!ov){
-    ov=document.createElement('div');ov.className='sy-overlay';ov.id='rhBrainRoot';ov.style.display='flex';
-    ov.innerHTML='<div class="sy-card rw-host-card"><h3 style="margin:0 0 6px">Brainstorming</h3>'
-    +'<div id="brPrompts" class="br-prompts"></div><div id="brLib" class="br-lib-host"></div>'
-    +'<textarea id="brNote" class="br-note" rows="4" placeholder="Η σημείωσή σου…"></textarea>'
-    +'<div class="actions" style="margin-top:10px"><button class="btn btn-ghost" id="brClose">Κλείσιμο</button><button class="btn btn-primary" id="brSave">Αποθήκευση σημείωσης</button></div>'
-    +'<div id="brHist" class="br-hist"></div></div>';
-    document.body.appendChild(ov);
-    ov.querySelector('#brClose').addEventListener('click',function(){ov.style.display='none';});
-    ov.querySelector('#brSave').addEventListener('click',function(){
-      var t=ov.querySelector('#brNote').value.trim();if(!t){showToast('Γράψε πρώτα μια σκέψη.');return;}
-      if(!state.brainstorm)state.brainstorm=[];
-      state.brainstorm.unshift({t:Date.now(),text:t});
-      while(state.brainstorm.length>100)state.brainstorm.pop();
-      saveState();ov.querySelector('#brNote').value='';rhBrainHist();showToast('Η σημείωση αποθηκεύτηκε.');
-    });
-  }
-  ov.style.display='flex';
-  var p=ov.querySelector('#brPrompts');
-  p.innerHTML=rhBrainPrompts().map(function(x){return '<div class="br-p">'+esc(x)+'</div>';}).join('');
-  rhBrainHist();rhBrainLib();
-}
-function rhBrainLib(){
-  var host=document.getElementById('brLib');if(!host)return;
-  if(!(window.rhIntranet&&window.rhIntranet.available&&window.rhIntranet.available())){
-    host.innerHTML='<p class="muted" style="font-size:.74rem;line-height:1.45">Η βιβλιοθήκη Intranet είναι διαθέσιμη στο κινητό με εγκατεστημένο Intranet· εδώ χρησιμοποιούνται τοπικές ερωτήσεις.</p>';
-    return;
-  }
-  host.innerHTML='<div class="wk-loading">Φόρτωση βιβλιοθήκης…</div>';
-  window.rhIntranet.library(4).then(function(items){
-    if(!items||!items.length){host.innerHTML='<p class="muted" style="font-size:.74rem">Άδεια βιβλιοθήκη Intranet — δοκίμασε αργότερα.</p>';return;}
-    host.innerHTML='<div class="rw-feedhead">Από τη βιβλιοθήκη Intranet</div>'
-    +items.map(function(it,i){return '<button type="button" class="br-lib" data-i="'+i+'"><b>'+esc(it.title)+'</b><span>'+(it.kind==='video'?'βίντεο':'ήχος')+' · σύνδεσέ το με τη μελέτη σου</span></button>';}).join('')
-    +'<div class="actions" style="margin-top:8px"><button type="button" class="btn btn-ghost" id="brLibOpen">Άνοιγμα βιβλιοθήκης</button></div>';
-    host.querySelectorAll('.br-lib').forEach(function(b){
-      b.addEventListener('click',function(){
-        var it=items[+b.dataset.i];var ta=document.getElementById('brNote');
-        if(ta){ta.value=(ta.value?ta.value+'\n':'')+'«'+it.title+'»: ';ta.focus();}
-      });
-    });
-    var ob=document.getElementById('brLibOpen');
-    if(ob)ob.addEventListener('click',function(){window.rhIntranet.open('videos');});
-    var p=document.getElementById('brPrompts');
-    if(p&&items[0])p.insertAdjacentHTML('afterbegin','<div class="br-p br-p-lib">Παρακολούθησε ή άκουσε «'+esc(items[0].title)+'» από τη βιβλιοθήκη σου και γράψε δύο συνδέσεις με ό,τι μελέτησες σήμερα.</div>');
-  }).catch(function(){host.innerHTML='';});
-}
-function rhBrainHist(){
-  var h=document.getElementById('brHist');if(!h)return;
-  var list=(state.brainstorm||[]).slice(0,5);
-  h.innerHTML=list.length?'<div class="rw-feedhead">Πρόσφατες σημειώσεις</div>'+list.map(function(n){return '<div class="rw-ev good"><span>'+esc(n.text)+'</span></div>';}).join(''):'';
 }
 function rhEndSheet(kind){
   if(state.settings&&state.settings.endSheet===false)return;

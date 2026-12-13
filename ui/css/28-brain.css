@@ -1,0 +1,46 @@
+/* ===== BRAINSTORMING THEATER — break-gated video theater (Intranet bridge v2) ===== */
+.bt-root{position:fixed;inset:0;z-index:1400;display:none;flex-direction:column;background:linear-gradient(180deg,#101014 0%,#16161c 55%,#1b1a20 100%);color:#f2efe9;padding:calc(10px + env(safe-area-inset-top)) 14px calc(10px + env(safe-area-inset-bottom))}
+.bt-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px 2px 10px;border-bottom:1px solid rgba(245,165,36,.25)}
+.bt-title{display:flex;align-items:baseline;gap:8px;min-width:0}
+.bt-title strong{font-size:1.05rem;letter-spacing:.02em}
+.bt-dot{width:9px;height:9px;border-radius:50%;background:#f5a524;box-shadow:0 0 10px rgba(245,165,36,.8);align-self:center;animation:bt-pulse 2.4s ease-in-out infinite}
+@keyframes bt-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.72);opacity:.55}}
+.bt-sub{font-size:.72rem;color:#b9b3a6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bt-head-r{display:flex;align-items:center;gap:8px}
+.bt-left{font-variant-numeric:tabular-nums;font-weight:700;font-size:1.05rem;color:#f5a524;background:rgba(245,165,36,.12);border:1px solid rgba(245,165,36,.4);border-radius:999px;padding:3px 12px}
+.bt-icon{width:38px;height:38px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#f2efe9;font-size:1rem;cursor:pointer;transition:background .15s,transform .1s}
+.bt-icon:hover{background:rgba(255,255,255,.14)}
+.bt-icon:active{transform:scale(.94)}
+.bt-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 2px}
+.bt-bar select{background:#20202a;color:#f2efe9;border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:8px 10px;font-size:.85rem;max-width:46vw}
+.bt-chk{display:flex;align-items:center;gap:6px;font-size:.8rem;color:#cfc9bc}
+.bt-chk input{accent-color:#f5a524;width:16px;height:16px}
+.bt-btn{padding:8px 12px;font-size:.82rem}
+.bt-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(220px,340px) 1fr;gap:12px}
+.bt-list{overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:6px;padding-right:4px;scrollbar-width:thin;scrollbar-color:#f5a524 #20202a}
+.bt-list::-webkit-scrollbar{width:8px}
+.bt-list::-webkit-scrollbar-track{background:#20202a;border-radius:8px}
+.bt-list::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#f5a524,#c77f10);border-radius:8px}
+.bt-list::-webkit-scrollbar-thumb:hover{background:#ffc45e}
+.bt-row{display:flex;gap:10px;align-items:center;text-align:left;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:8px;cursor:pointer;color:#f2efe9;transition:border-color .15s,background .15s}
+.bt-row:hover{background:rgba(255,255,255,.1)}
+.bt-row.on{border-color:#f5a524;background:rgba(245,165,36,.14)}
+.bt-row img{width:64px;height:40px;object-fit:cover;border-radius:8px;background:#20202a;flex:none}
+.bt-ph{width:64px;height:40px;border-radius:8px;background:#20202a;color:#f5a524;display:flex;align-items:center;justify-content:center;flex:none}
+.bt-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.bt-t strong{font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bt-t span{font-size:.7rem;color:#b9b3a6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bt-stage{display:flex;flex-direction:column;min-height:0;gap:6px}
+.bt-player{flex:1;min-height:0;background:#000;border-radius:14px;border:1px solid rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.bt-player video{width:100%;height:100%;max-height:100%;object-fit:contain;background:#000}
+.bt-empty{padding:22px;text-align:center;color:#cfc9bc;font-size:.88rem;line-height:1.55;max-width:52ch}
+.bt-stat{margin:0;font-size:.75rem;color:#b9b3a6;min-height:1.2em}
+.bt-foot{display:flex;align-items:center;gap:12px;padding-top:10px;flex-wrap:wrap}
+.bt-note{font-size:.72rem;color:#8f897c}
+@media(max-width:760px){
+  .bt-body{grid-template-columns:1fr;grid-template-rows:minmax(120px,34vh) 1fr}
+  .bt-list{order:2}
+  .bt-stage{order:1}
+  .bt-sub{display:none}
+  .bt-bar select{max-width:40vw}
+}
