@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ευεξία μελέτης · companion</title>
+<style>
+:root{
+  --bg:#0d1418; --surface:#122026; --surface2:#173039; --line:#1f3d47;
+  --petrol:#0a5560; --petrol2:#0e7484; --amber:#f5a524; --coral:#ff6b57;
+  --ok:#3ecf8e; --warn:#f5a524; --danger:#ff5d5d; --eye:#59c2ff;
+  --ink:#eef4f2; --mut:#9db4b0; --scrim:rgba(6,10,12,.72);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:
+  radial-gradient(1100px 500px at 85% -10%,rgba(14,116,132,.28),transparent 60%),
+  radial-gradient(900px 480px at -10% 110%,rgba(245,165,36,.14),transparent 60%),
+  var(--bg);
+  color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);
+  background:linear-gradient(90deg,rgba(10,85,96,.55),rgba(18,32,38,.9));position:sticky;top:0;z-index:5}
+header strong{font-size:1.02rem;letter-spacing:.02em}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--mut);flex:none;transition:background .3s,box-shadow .3s}
+.dot.live{background:var(--ok);box-shadow:0 0 12px rgba(62,207,142,.8)}
+.sub{color:var(--mut);font-size:.75rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spacer{flex:1}
+button{font:inherit;color:var(--ink);background:var(--surface2);border:1px solid var(--line);
+  border-radius:10px;padding:7px 12px;cursor:pointer;transition:border-color .15s,background .15s,transform .08s}
+button:hover{border-color:var(--petrol2);background:#1b3a44}
+button:active{transform:scale(.97)}
+button.on{border-color:var(--amber);color:var(--amber);background:rgba(245,165,36,.12)}
+button.primary{background:linear-gradient(135deg,var(--petrol),var(--petrol2));border-color:var(--petrol2)}
+main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 320px;gap:0}
+#stage{position:relative;min-height:0;background:#000}
+#stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+aside{border-left:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;min-height:0}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px}
+.tile{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:10px}
+.tile b{display:block;font-size:1.35rem;font-variant-numeric:tabular-nums;color:var(--amber)}
+.tile span{font-size:.7rem;color:var(--mut)}
+.feedhead{padding:4px 14px;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
+#feed{flex:1;overflow-y:auto;padding:0 12px 12px;display:flex;flex-direction:column;gap:6px;
+  scrollbar-width:thin;scrollbar-color:var(--petrol2) var(--surface2)}
+#feed::-webkit-scrollbar{width:9px}
+#feed::-webkit-scrollbar-track{background:var(--surface2);border-radius:8px}
+#feed::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--petrol2),var(--petrol));border-radius:8px}
+#feed::-webkit-scrollbar-thumb:hover{background:var(--amber)}
+.ev{border-left:3px solid var(--mut);background:var(--surface2);border-radius:8px;padding:7px 9px;font-size:.8rem}
+.ev b{display:block}
+.ev span{color:var(--mut);font-size:.72rem}
+.ev.warn{border-color:var(--warn)} .ev.danger{border-color:var(--danger)}
+.ev.eye{border-color:var(--eye)} .ev.good{border-color:var(--ok)}
+footer{padding:8px 14px;border-top:1px solid var(--line);color:var(--mut);font-size:.72rem;display:flex;gap:14px;flex-wrap:wrap}
+#review{position:fixed;inset:0;background:var(--scrim);backdrop-filter:blur(8px);display:none;
+  align-items:center;justify-content:center;z-index:20;padding:18px}
+#review .card{width:min(560px,100%);max-height:86vh;overflow-y:auto;background:var(--surface);
+  border:1px solid var(--line);border-radius:16px;padding:20px;scrollbar-width:thin;scrollbar-color:var(--petrol2) var(--surface2)}
+#review .card::-webkit-scrollbar{width:9px}
+#review .card::-webkit-scrollbar-thumb{background:var(--petrol2);border-radius:8px}
+#review h2{margin:0 0 4px;font-size:1.15rem}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}
+.grid div{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.grid b{display:block;font-size:1.5rem;color:var(--amber);font-variant-numeric:tabular-nums}
+.grid span{font-size:.68rem;color:var(--mut)}
+.sug{background:rgba(245,165,36,.1);border:1px solid rgba(245,165,36,.4);border-radius:12px;padding:12px;font-size:.86rem;line-height:1.55}
+label.strict{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:.84rem;cursor:pointer}
+label.strict input{width:18px;height:18px;accent-color:var(--amber);margin-top:2px}
+label.strict small{display:block;color:var(--mut);font-size:.72rem}
+@media(max-width:860px){main{grid-template-columns:1fr;grid-template-rows:1fr 260px}aside{border-left:0;border-top:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header>
+  <span class="dot" id="dot"></span>
+  <strong>Ευεξία μελέτης · ORTHO</strong>
+  <span class="sub">companion στον υπολογιστή — η κάμερα ζητά άδεια από τον browser</span>
+  <span class="spacer"></span>
+  <button id="strict" type="button">Αυστηρές: OFF</button>
+  <button id="end" type="button" class="primary">Τέλος συνεδρίας → ανασκόπηση</button>
+</header>
+<main>
+  <div id="stage"><iframe id="ortho" title="Διεπαφή ευεξίας ORTHO" allow="camera" src="/wellness/ortho.html?embed=1"></iframe></div>
+  <aside>
+    <div class="tiles">
+      <div class="tile"><b id="tPost">—</b><span>στάση (°)</span></div>
+      <div class="tile"><b id="tBpm">—</b><span>βλεφαρίσματα/′</span></div>
+      <div class="tile"><b id="tDose">0′</b><span>φορτίο ακινησίας</span></div>
+      <div class="tile"><b id="tEv">0</b><span>συμβάντα</span></div>
+    </div>
+    <div class="feedhead">Γεγονότα</div>
+    <div id="feed"></div>
+  </aside>
+</main>
+<footer>
+  <span>Τα καρέ μένουν στον υπολογιστή· το κινητό βλέπει μόνο αριθμούς και ειδοποιήσεις.</span>
+  <span>Αυστηρές = ήχος σε κάθε συμβάν· αλλιώς ανασκόπηση στο τέλος.</span>
+</footer>
+<div id="review"><div class="card">
+  <h2>Ανασκόπηση συνεδρίας ευεξίας</h2>
+  <p class="sub" id="revMeta"></p>
+  <div class="grid">
+    <div><b id="rPost">0</b><span>στάση</span></div>
+    <div><b id="rEyes">0</b><span>μάτια/ξηρότητα</span></div>
+    <div><b id="rBreaks">0</b><span>διαλείμματα</span></div>
+    <div><b id="rAll">0</b><span>σύνολο</span></div>
+  </div>
+  <p class="sug" id="rSug"></p>
+  <label class="strict"><input type="checkbox" id="rStrict"><span><strong>Αυστηρές ειδοποιήσεις</strong><small>Ήχος + ένδειξη σε κάθε συμβάν στάσης/ματιών· αλλιώς μόνο αυτή η ανασκόπηση στο τέλος.</small></span></label>
+  <div style="margin-top:14px;display:flex;gap:10px"><button id="revOk" type="button" class="primary">Εντάξει</button></div>
+</div></div>
+<script>
+(function(){
+'use strict';
+var strict=false, AC=null, sess={start:Date.now(),n:0,posture:0,eyes:0,breaks:0};
+function el(id){return document.getElementById(id);}
+function send(msg){var f=el('ortho');if(f&&f.contentWindow){try{f.contentWindow.postMessage(Object.assign({source:'rhythmos-wellness'},msg),'*');}catch(e){}}}
+function beep(sev){
+  try{
+    var C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+    if(!AC)AC=new C();
+    var t=AC.currentTime,f=sev==='danger'?880:(sev==='eye'?660:520);
+    for(var i=0;i<2;i++){
+      var o=AC.createOscillator(),g=AC.createGain();
+      o.type='sine';o.frequency.value=f;
+      g.gain.setValueAtTime(0.0001,t+i*0.18);
+      g.gain.exponentialRampToValueAtTime(0.22,t+i*0.18+0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+i*0.18+0.15);
+      o.connect(g);g.connect(AC.destination);o.start(t+i*0.18);o.stop(t+i*0.18+0.16);
+    }
+  }catch(e){}
+}
+function setStrict(v){
+  strict=v;
+  el('strict').textContent='Αυστηρές: '+(v?'ON':'OFF');
+  el('strict').classList.toggle('on',v);
+  el('rStrict').checked=v;
+  if(v)beep('info');
+}
+el('strict').onclick=function(){setStrict(!strict);};
+el('rStrict').onchange=function(){setStrict(el('rStrict').checked);};
+function track(ev){
+  sess.n++;
+  if(ev.kind==='posture')sess.posture++;
+  if(ev.kind==='eyes'||ev.kind==='dry')sess.eyes++;
+  if(ev.kind==='break'||ev.kind==='micro')sess.breaks++;
+  el('tEv').textContent=sess.n;
+}
+function suggestion(){
+  if(sess.posture>=sess.eyes&&sess.posture>0)return 'Η στάση επιβαρύνεται περισσότερο: σήκωσε την οθόνη στο ύψος των ματιών, στήριξε την πλάτη και βάλε μικροδιάλειμμα κάθε 20′.';
+  if(sess.eyes>0)return 'Τα μάτια κουράζονται: κανόνας 20-20-20 (κάθε 20′ κοίτα 20″ μακριά), συνειδητά ανοιγοκλείσματα, λιγότερη φωτεινότητα τη νύχτα.';
+  if(sess.breaks===0)return 'Δεν καταγράφηκε διάλειμμα: κλείδωσε ένα μικροδιάλειμμα 90″ ανά κύκλο Pomodoro.';
+  return 'Καλή συνεδρία: κράτα τον ίδιο ρυθμό διαλειμμάτων και στάσης· οι αυστηρές ειδοποιήσεις μπορούν να μείνουν κλειστές.';
+}
+function review(){
+  if(!sess.n)return;
+  var mins=Math.max(1,Math.round((Date.now()-sess.start)/60000));
+  el('revMeta').textContent=mins+'′ παρακολούθησης · '+sess.n+' συμβάντα';
+  el('rPost').textContent=sess.posture;
+  el('rEyes').textContent=sess.eyes;
+  el('rBreaks').textContent=sess.breaks;
+  el('rAll').textContent=sess.n;
+  el('rSug').textContent=suggestion();
+  el('review').style.display='flex';
+  sess={start:Date.now(),n:0,posture:0,eyes:0,breaks:0};
+  el('tEv').textContent='0';
+}
+el('end').onclick=review;
+el('revOk').onclick=function(){el('review').style.display='none';};
+function push(payload){
+  fetch('/wellness/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}).catch(function(){});
+}
+window.addEventListener('message',function(ev){
+  var f=el('ortho');
+  if(!f||ev.source!==f.contentWindow)return;
+  var d=ev.data;if(!d||d.source!=='ortho-wellness'||d.v!==1)return;
+  if(d.type==='sample'){
+    el('dot').className='dot'+(d.live?' live':'');
+    el('tPost').textContent=(d.posture===null||d.posture===undefined)?'—':Math.round(d.posture);
+    el('tBpm').textContent=(d.bpm===null||d.bpm===undefined)?'—':(+d.bpm).toFixed(1);
+    el('tDose').textContent=(d.doseMin||0)+'′';
+    push({state:d});
+    return;
+  }
+  if(d.type==='error'){
+    var row=document.createElement('div');row.className='ev danger';
+    row.innerHTML='<b>'+(d.kind==='vendor'?'Λείπουν τα τοπικά μοντέλα όρασης':'Η κάμερα δεν είναι διαθέσιμη')+'</b><span>'+(d.kind==='vendor'?'Τρέξε scripts/fetch-wellness-vendor.py στον υπολογιστή.':'Δώσε άδεια κάμερας στον browser.')+'</span>';
+    el('feed').insertBefore(row,el('feed').firstChild);
+    push({state:{vendor:false,cam:false,phase:'vendor-missing'}});
+    return;
+  }
+  if(d.type!=='event')return;
+  track(d);
+  var row=document.createElement('div');row.className='ev '+(d.sev||'info');
+  row.innerHTML='<b></b><span></span>';
+  row.firstChild.textContent=d.title||'';
+  row.lastChild.textContent=d.body||'';
+  el('feed').insertBefore(row,el('feed').firstChild);
+  while(el('feed').children.length>40)el('feed').removeChild(el('feed').lastChild);
+  if(strict&&(d.sev==='danger'||d.sev==='warn'||d.sev==='eye'))beep(d.sev);
+  push({event:d});
+});
+setInterval(function(){
+  fetch('/wellness/drain').then(function(r){return r.json();}).then(function(list){
+    (list||[]).forEach(function(c){send(c);});
+  }).catch(function(){});
+},1200);
+send({cmd:'resume'});
+})();
+</script>
+</body>
+</html>

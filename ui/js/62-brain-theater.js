@@ -62,7 +62,7 @@ function build(){
 }
 function row(it){
   return '<button type="button" class="bt-row" data-id="'+esc(it.id)+'">'
-    +(it.artUri?'<img src="'+esc(it.artUri)+'" alt="" loading="lazy">':'<span class="bt-ph">▸</span>')
+    +(it.id?'<img src="rhmedia://art/'+encodeURIComponent(it.id)+'" alt="" loading="lazy">':'<span class="bt-ph">▸</span>')
     +'<span class="bt-t"><strong>'+esc(it.title)+'</strong>'
     +'<span>'+esc(it.category||it.artist||'')+(it.durationMs?' · '+Math.max(1,Math.round(it.durationMs/60000))+'′':'')+(it.seen?' · ✓':'')+'</span></span></button>';
 }
@@ -93,7 +93,7 @@ function play(it){
   if(!inBreak()){stat('Το διάλειμμα τελείωσε — πίσω στο Pomodoro.');close(true);return;}
   cur=it;
   var Pp=el('btPlayer');
-  Pp.innerHTML='<video id="btMedia" controls playsinline preload="metadata" src="'+esc(it.streamUri)+'"></video>';
+  Pp.innerHTML='<video id="btMedia" controls playsinline preload="metadata" src="rhmedia://stream/'+encodeURIComponent(it.id)+'"></video>';
   var m=media();
   m.muted=(el('btMute').textContent==='🔇');
   m.onended=function(){report(true);qi++;if(queue[qi]&&inBreak())play(queue[qi]);else{stat('Τέλος ουράς.');}};

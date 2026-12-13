@@ -6,3 +6,14 @@
 #rhWellRoot .rw-dot.live{background:var(--success);box-shadow:0 0 8px var(--success)}
 #rhWellRoot iframe{flex:1;width:100%;border:0;background:#02101a}
 #rhWellConsent{align-items:center;justify-content:center;padding:20px}
+
+/* ===== BD: μάτι (preview) + ανασκόπηση συνεδρίας ===== */
+.gp-eye{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;flex:none;border-radius:14px;border:1px solid var(--line,#1f3d47);background:linear-gradient(135deg,rgba(10,85,96,.35),rgba(14,116,132,.18));color:var(--accent,#f5a524);cursor:pointer;transition:transform .12s,box-shadow .2s,border-color .2s}
+.gp-eye:hover{border-color:var(--accent,#f5a524);box-shadow:0 0 14px rgba(245,165,36,.35)}
+.gp-eye:active{transform:scale(.93)}
+.rw-rev-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+.rw-rev-grid div{background:var(--card2,rgba(255,255,255,.05));border:1px solid var(--line,rgba(255,255,255,.12));border-radius:12px;padding:10px;text-align:center}
+.rw-rev-grid b{display:block;font-size:1.4rem;font-variant-numeric:tabular-nums;color:var(--accent,#f5a524)}
+.rw-rev-grid span{font-size:.68rem;color:var(--muted,#9db4b0)}
+.rw-rev-sug{background:rgba(245,165,36,.1);border:1px solid rgba(245,165,36,.4);border-radius:12px;padding:12px;font-size:.85rem;line-height:1.55;margin:0}
+.rw-cmd{display:inline-block;background:rgba(0,0,0,.35);border:1px solid var(--line,rgba(255,255,255,.15));border-radius:8px;padding:4px 8px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.75rem;color:var(--accent,#f5a524);margin:4px 0;word-break:break-all}

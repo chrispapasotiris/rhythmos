@@ -46,6 +46,55 @@ if t2 != t:
     man.write_text(t2, encoding="utf-8")
     print("android-post: literal android:label -> @string/app_name")
 
+# minSdk floor 24: το CLI default μπορεί να ανέβει μεταξύ εκδόσεων· το APK πρέπει
+# να μένει εγκαταστάσιμο στη συσκευή (INSTALL_FAILED_OLDER_SDK = «δεν είναι συμβατό»).
+gradle = GEN / "app" / "build.gradle.kts"
+if not gradle.exists():
+    gradle = GEN / "app" / "build.gradle"
+if gradle.exists():
+    g = gradle.read_text(encoding="utf-8")
+    g2 = re.sub(r"(minSdk\s*=\s*)\d+", r"\g<1>24", g)
+    g2 = re.sub(r"(minSdkVersion\s*=?\s*)\d+", r"\g<1>24", g2)
+    if g2 != g:
+        gradle.write_text(g2, encoding="utf-8")
+        print("android-post: minSdk forced to 24")
+
+# Αυτόματη επανεκκίνηση μετά την εγκατάσταση ενημέρωσης: το system στέλνει
+# MY_PACKAGE_REPLACED στο ΝΕΟ process· ο manifest receiver ανοίγει ξανά την εφαρμογή.
+pkgm = re.search(r'package="([^"]+)"', t) or re.search(r'namespace\s*=\s*"([^"]+)"', (gradle.read_text(encoding="utf-8") if gradle.exists() else ""))
+pkg = pkgm.group(1) if pkgm else "app.rhythmos.desktop"
+jdir = GEN / "app" / "src" / "main" / "java" / pathlib.Path(*pkg.split("."))
+jdir.mkdir(parents=True, exist_ok=True)
+(jdir / "UpdateRelaunchReceiver.kt").write_text(
+    "package " + pkg + "\n\n"
+    "import android.content.BroadcastReceiver\n"
+    "import android.content.Context\n"
+    "import android.content.Intent\n\n"
+    "class UpdateRelaunchReceiver : BroadcastReceiver() {\n"
+    "    override fun onReceive(context: Context, intent: Intent) {\n"
+    "        if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return\n"
+    "        val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return\n"
+    "        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)\n"
+    "        context.startActivity(launch)\n"
+    "    }\n"
+    "}\n",
+    encoding="utf-8",
+)
+if "UpdateRelaunchReceiver" not in t:
+    m = re.search(r"<application[^>]*>", t)
+    recv = (
+        '\n        <receiver'
+        '\n            android:name=".UpdateRelaunchReceiver"\n'
+        '            android:exported="false">\n'
+        '            <intent-filter>\n'
+        '                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />\n'
+        '            </intent-filter>\n'
+        '        </receiver>'
+    )
+    t = t[: m.end()] + recv + t[m.end():]
+    man.write_text(t, encoding="utf-8")
+    print("android-post: MY_PACKAGE_REPLACED relaunch receiver added")
+
 # Προσανατολισμός: ΑΚΟΛΟΥΘΕΙ τη ρύθμιση του κινητού (κλείδωμα portrait ή auto-rotate).
 # unspecified = αποφασίζει το σύστημα· καμία επιβολή από την εφαρμογή.
 t = man.read_text(encoding="utf-8")

@@ -15,7 +15,10 @@ function rhWellnessCardHTML(){
   +'<div class="card"><div class="setting-row"><div><strong>Παρακολούθηση στάσης &amp; ματιών</strong>'
   +'<span class="muted">Module ORTHO. Τοπική ανάλυση κάμερας· ειδοποιήσεις μόνο. Ανενεργό μέχρι να το ενεργοποιήσεις.</span></div>'
   +'<button class="switch '+(w.optIn?'on':'')+'" onclick="rhWellnessToggleOpt()" aria-label="Ενεργοποίηση ευεξίας"></button></div>';
-  if(w.optIn){
+  if(w.optIn&&mob){
+    h+='<div class="actions" style="margin-top:10px;align-items:center"><button type="button" class="gp-eye" onclick="rhWellEye()" aria-label="Άνοιγμα διεπαφής ευεξίας στον υπολογιστή" title="Άνοιγμα στον υπολογιστή">'+rwEyeSvg()+'</button>'
+    +'<span class="muted" style="font-size:.78rem">Η διεπαφή και η κάμερα ανοίγουν στον υπολογιστή· εδώ μόνο ειδοποιήσεις.</span></div>';
+  }else if(w.optIn){
     h+='<div class="rw-src" role="group" aria-label="Πηγή κάμερας">'
     +'<button class="rw-srcbtn '+(w.source==='local'?'on':'')+'" onclick="rhWellSetSource(\'local\')">Κάμερα αυτής της συσκευής</button>'
     +'<button class="rw-srcbtn '+(w.source==='remote'?'on':'')+'" onclick="rhWellSetSource(\'remote\')">Κάμερα υπολογιστή</button></div>';
@@ -62,12 +65,14 @@ function rhWellFrame(){
     root=document.createElement('div');root.id='rhWellRoot';
     root.innerHTML='<div class="rw-bar"><button class="btn btn-ghost" id="rwClose">← Ρυθμός</button>'
     +'<strong class="rw-title">Ευεξία · ORTHO</strong><span class="rw-dot" id="rwDot"></span>'
+    +'<button class="btn btn-ghost" id="rwStrict" title="Αυστηρές ειδοποιήσεις: ήχος σε κάθε συμβάν"></button>'
     +'<button class="btn btn-ghost" id="rwLink"></button></div>'
     +'<iframe id="rwFrame" title="Χώρος ευεξίας ORTHO" allow="camera" src="wellness/ortho.html?embed=1"></iframe>'
     +'<div id="rwRemote" class="rw-remote-panel"></div>';
     document.body.appendChild(root);
     root.querySelector('#rwClose').addEventListener('click',rhWellnessClose);
     root.querySelector('#rwLink').addEventListener('click',rhWellnessToggleLink);
+    root.querySelector('#rwStrict').addEventListener('click',rhWellToggleStrict);
   }
   return root;
 }
@@ -76,6 +81,8 @@ function rhWellnessOpen(){
   if(!w.optIn){rhWellConsent();return;}
   var root=rhWellFrame();
   root.querySelector('#rwLink').textContent=w.link?'Σύνδεση: ON':'Σύνδεση: OFF';
+  root.querySelector('#rwStrict').textContent=w.strict?'Αυστηρές: ON':'Αυστηρές: OFF';
+  if(!w.sess)w.sess={start:Date.now(),n:0,by:{},posture:0,eyes:0,breaks:0};
   root.style.display='flex';
   if(w.source==='remote'){rhWellRemoteOpen();return;}
   root.querySelector('#rwFrame').style.display='block';
@@ -88,6 +95,7 @@ function rhWellnessClose(){
   rhWellStopLoops();
   var root=document.getElementById('rhWellRoot');
   if(root)root.style.display='none';
+  rhWellReview();
 }
 function rhWellSend(msg){
   var f=document.getElementById('rwFrame');
@@ -145,7 +153,7 @@ function rhWellStartLoops(){
   if(w.hostOn&&!rwDrainTimer){
     rwDrainTimer=setInterval(function(){
       rhInvoke('wellness_drain_cmds').then(function(list){
-        (list||[]).forEach(function(s){try{rhWellSend(JSON.parse(s));}catch(e){}});
+        (list||[]).forEach(function(s){try{var o=JSON.parse(s);if(o&&o.cmd==='open-ui'){rhWellnessOpen();}else{rhWellSend(o);}}catch(e){}});
       }).catch(function(){});
       rhInvoke('wellness_host_info').then(function(info){
         var el=document.getElementById('rwHostSeen');
@@ -212,9 +220,62 @@ function gpWellRefresh(){
   var w=rhWell();
   b.innerHTML='<label class="gp-check"><input type="checkbox" id="gpWellChk"'+(w.optIn?' checked':'')+' onchange="rhWellnessToggleOpt();gpWellRefresh()">'
   +'<span><strong>Παρακολούθηση στάσης &amp; ματιών (ORTHO)</strong><small>Τοπική ανάλυση κάμερας· ειδοποιήσεις μόνο· ανενεργό μέχρι το opt-in.</small></span></label>'
-  +(w.optIn?'<div class="actions" style="margin-top:8px"><button type="button" class="btn btn-primary" onclick="gpClose();rhWellnessOpen()">Χώρος ευεξίας</button>'
-    +(rhIsMobile()?'<button type="button" class="btn btn-ghost" onclick="gpClose();rhWellSetSource(\'remote\');rhWellConnectSheet()">Κάμερα υπολογιστή</button>':'<button type="button" class="btn btn-ghost" onclick="rhWellHostSheet()">Σύνδεση κινητού</button>')+'</div>'
-    +'<p class="gp-note">Πηγή: '+(w.source==='remote'?'κάμερα υπολογιστή (απομακρυσμένα)':'κάμερα αυτής της συσκευής')+'.</p>':'');
+  +(w.optIn?'<div class="actions" style="margin-top:8px;align-items:center">'
+    +'<button type="button" class="gp-eye" onclick="rhWellEye()" aria-label="Άνοιγμα διεπαφής ευεξίας" title="Άνοιγμα διεπαφής ευεξίας">'+rwEyeSvg()+'</button>'
+    +(rhIsMobile()?'':'<button type="button" class="btn btn-ghost" onclick="rhWellHostSheet()">Σύνδεση κινητού</button>')
+    +'<span class="gp-note" style="margin:0">'+(rhIsMobile()?'Το μάτι ανοίγει τη διεπαφή και την κάμερα στον υπολογιστή — όχι εδώ.':'Το μάτι ανοίγει τη διεπαφή ευεξίας με την κάμερα αυτής της συσκευής.')+'</span></div>':'');
+}
+function rwEyeSvg(){return '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5c5 0 9 4.5 10 7-1 2.5-5 7-10 7S3 14.5 2 12c1-2.5 5-7 10-7z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/></svg>';}
+/* Το μάτι: στο κινητό ανοίγει τη διεπαφή ΣΤΟΝ ΥΠΟΛΟΓΙΣΤΗ (companion ή Ρυθμός desktop)·
+   στον υπολογιστή ανοίγει τον τοπικό χώρο ευεξίας με άδεια κάμερας. */
+function rhWellEye(){
+  var w=rhWell();
+  if(!w.optIn){rhWellConsent();return;}
+  if(!rhIsMobile()){if(typeof gpClose==='function')gpClose();rhWellnessOpen();return;}
+  w.source='remote';saveState();
+  if(w.remote&&w.remote.c&&w.remote.h){
+    rhWellRemoteCmd({cmd:'open-ui'});rhWellStartLoops();
+    showToast('Στον υπολογιστή άνοιξε η διεπαφή ευεξίας με την κάμερα.');
+    return;
+  }
+  rhInvoke('wellness_remote_discover').then(function(list){
+    if(list&&list.length){
+      var d=list[0];w.remote={h:d.h,p:d.p,c:(w.remote&&w.remote.c)||'',name:d.name};saveState();
+      if(w.remote.c){rhWellRemoteCmd({cmd:'open-ui'});rhWellStartLoops();showToast('Άνοιξε στον υπολογιστή: '+d.name);}
+      else rhWellEyeSheet('Βρέθηκε ο υπολογιστής «'+d.name+'». Βάλε τον κωδικό 8 χαρακτήρων που δείχνει ο companion.');
+      return;
+    }
+    rhWellEyeSheet(null);
+  }).catch(function(){rhWellEyeSheet(null);});
+}
+function rhWellEyeSheet(msg){
+  var ov=document.getElementById('rhWellEye');
+  if(ov)ov.remove();
+  ov=document.createElement('div');ov.className='sy-overlay';ov.id='rhWellEye';ov.style.display='flex';
+  ov.innerHTML='<div class="sy-card rw-host-card"><h3 style="margin:0 0 6px">Άνοιγμα στον υπολογιστή</h3>'
+  +'<p class="muted" style="font-size:.8rem;line-height:1.5">'+(msg||'Δεν βρέθηκε υπολογιστής με ενεργή συνεδρία ευεξίας στο τοπικό δίκτυο.')+'</p>'
+  +'<p class="muted" style="font-size:.78rem;line-height:1.5">Στον υπολογιστή — <strong>χωρίς να τρέχει ο Ρυθμός</strong> — τρέξε:<br><code class="rw-cmd">python3 companion/rhythmos-wellness-host.py</code><br>Ανοίγει μόνος του τη διεπαφή στον browser και ζητά την άδεια της κάμερας. Μετά πάτα «Αναζήτηση» εδώ.</p>'
+  +'<div class="rw-remote"><input id="rwCode3" class="rw-code" maxlength="9" placeholder="Κωδικός 8 χαρακτήρων" aria-label="Κωδικός σύνδεσης">'
+  +'<button type="button" class="btn btn-ghost" onclick="rhWellEyeDiscover()">Αναζήτηση</button>'
+  +'<button type="button" class="btn btn-primary" onclick="rhWellEyeConnect()">Σύνδεση &amp; άνοιγμα</button>'
+  +'<div id="rwFound3" class="rw-found"></div></div>'
+  +'<div class="actions" style="margin-top:12px"><button type="button" class="btn btn-ghost" id="rwEyeClose">Κλείσιμο</button></div></div>';
+  document.body.appendChild(ov);
+  ov.querySelector('#rwEyeClose').addEventListener('click',function(){ov.remove();});
+  var w=rhWell();var ci=ov.querySelector('#rwCode3');if(ci&&w.remote)ci.value=w.remote.c||'';
+}
+function rhWellEyeDiscover(){rhWellDiscover('rwFound3','rwCode3');}
+function rhWellEyeConnect(){
+  var w=rhWell();
+  var ci=document.getElementById('rwCode3');
+  var code=(ci?ci.value:'').replace(/[^A-Za-z0-9]/g,'').toUpperCase();
+  if(code.length!==8){showToast('Ο κωδικός έχει 8 χαρακτήρες.');return;}
+  if(!w.remote||!w.remote.h){showToast('Πρώτα Αναζήτηση για τον υπολογιστή.');return;}
+  w.remote.c=code;saveState();
+  var ov=document.getElementById('rhWellEye');if(ov)ov.remove();
+  rhWellStopLoops();rwSeq=0;rwBackoff=0;
+  rhWellRemoteCmd({cmd:'open-ui'});rhWellStartLoops();
+  showToast('Στον υπολογιστή άνοιξε η διεπαφή ευεξίας με την κάμερα.');
 }
 function rhWellRemoteOpen(){
   var w=rhWell();
@@ -302,11 +363,74 @@ function rhWellPoll(){
     if(rwBackoff>=5){rhWellStopLoops();if(rs)rs.textContent='Αποσυνδέθηκε. Πάτα Επανασύνδεση στις Ρυθμίσεις.';}
   });
 }
+function rhWellTrack(ev){
+  var w=rhWell();if(!w.sess)w.sess={start:Date.now(),n:0,by:{},posture:0,eyes:0,breaks:0};
+  var s=w.sess;s.n++;s.by[ev.kind||'info']=(s.by[ev.kind||'info']||0)+1;
+  if(ev.kind==='posture')s.posture++;
+  if(ev.kind==='eyes'||ev.kind==='dry')s.eyes++;
+  if(ev.kind==='break'||ev.kind==='micro')s.breaks++;
+}
+function rhWellBeep(sev){
+  try{
+    var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+    if(!rwAC)rwAC=new AC();
+    var t=rwAC.currentTime;
+    var f=sev==='danger'?880:(sev==='eye'?660:520);
+    for(var i=0;i<2;i++){
+      var o=rwAC.createOscillator(),g=rwAC.createGain();
+      o.type='sine';o.frequency.value=f;
+      g.gain.setValueAtTime(0.0001,t+i*0.18);
+      g.gain.exponentialRampToValueAtTime(0.22,t+i*0.18+0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+i*0.18+0.15);
+      o.connect(g);g.connect(rwAC.destination);o.start(t+i*0.18);o.stop(t+i*0.18+0.16);
+    }
+  }catch(e){}
+}
+var rwAC=null;
+function rhWellToggleStrict(){
+  var w=rhWell();w.strict=!w.strict;saveState();
+  var b=document.getElementById('rwStrict');if(b)b.textContent=w.strict?'Αυστηρές: ON':'Αυστηρές: OFF';
+  showToast(w.strict?'Αυστηρές ειδοποιήσεις: ήχος σε κάθε συμβάν στάσης/ματιών.':'Ήπιες ειδοποιήσεις: ανασκόπηση στο τέλος της συνεδρίας.');
+  if(w.strict)rhWellBeep('info');
+}
 function rhWellSurface(ev){
   var w=rhWell();if(!w.link||!w.optIn)return;
+  rhWellTrack(ev);
   if(ev.sev==='danger'){document.body.classList.add('rh-alarming');setTimeout(function(){document.body.classList.remove('rh-alarming');},4000);}
+  if(w.strict&&(ev.sev==='danger'||ev.sev==='warn'||ev.sev==='eye')){
+    rhWellBeep(ev.sev);
+    if(typeof pushAlert==='function')pushAlert(ev.title+(ev.body?' · '+ev.body:''),ev.sev==='danger'?'danger':'warn');
+    return;
+  }
   showToast(ev.title+(ev.body?' · '+ev.body:''));
 }
+function rhWellSuggestion(s){
+  if(s.posture>=s.eyes&&s.posture>0)return 'Η στάση επιβαρύνεται περισσότερο: σήκωσε την οθόνη στο ύψος των ματιών και στήριξε την πλάτη· βάλε υπενθύμιση μικροδιαλείμματος κάθε 20′.';
+  if(s.eyes>0)return 'Τα μάτια κουράζονται: κανόνας 20-20-20 (κάθε 20′ κοίτα 20″ μακριά) και συνειδητά ανοιγοκλείσματα· μείωσε τη φωτεινότητα τη νύχτα.';
+  if(s.breaks===0)return 'Δεν καταγράφηκε διάλειμμα: κλείδωσε ένα μικροδιάλειμμα 90″ ανά κύκλο Pomodoro — η ανασκόπηση θα το δείχνει.';
+  return 'Καλή συνεδρία: κράτα τον ίδιο ρυθμό διαλειμμάτων και στάσης· οι αυστηρές ειδοποιήσεις μπορούν να μείνουν κλειστές.';
+}
+function rhWellReview(){
+  var w=rhWell();var s=w.sess;
+  if(!w.optIn||!s||!s.n)return;
+  var ov=document.getElementById('rhWellReview');if(ov)ov.remove();
+  var mins=Math.max(1,Math.round((Date.now()-s.start)/60000));
+  ov=document.createElement('div');ov.className='sy-overlay';ov.id='rhWellReview';ov.style.display='flex';
+  ov.innerHTML='<div class="sy-card rw-host-card"><h3 style="margin:0 0 4px">Ανασκόπηση συνεδρίας ευεξίας</h3>'
+  +'<p class="muted" style="font-size:.78rem">'+mins+'′ παρακολούθησης · '+s.n+' συμβάντα</p>'
+  +'<div class="rw-rev-grid">'
+  +'<div><b>'+s.posture+'</b><span>στάση</span></div>'
+  +'<div><b>'+s.eyes+'</b><span>μάτια/ξηρότητα</span></div>'
+  +'<div><b>'+s.breaks+'</b><span>διαλείμματα</span></div>'
+  +'<div><b>'+s.n+'</b><span>σύνολο</span></div></div>'
+  +'<p class="rw-rev-sug">'+esc(rhWellSuggestion(s))+'</p>'
+  +'<label class="gp-check" style="margin-top:10px"><input type="checkbox" id="rwRevStrict"'+(w.strict?' checked':'')+' onchange="rhWellToggleStrict()"><span><strong>Αυστηρές ειδοποιήσεις</strong><small>Ήχος + ειδοποίηση σε κάθε συμβάν· αλλιώς μόνο αυτή η ανασκόπηση.</small></span></label>'
+  +'<div class="actions" style="margin-top:12px"><button type="button" class="btn btn-primary" id="rwRevOk">Εντάξει</button></div></div>';
+  document.body.appendChild(ov);
+  ov.querySelector('#rwRevOk').addEventListener('click',function(){ov.remove();});
+  w.sess={start:Date.now(),n:0,by:{},posture:0,eyes:0,breaks:0};saveState();
+}
+function rhWellReviewAuto(){var w=rhWell();if(w.optIn&&w.sess&&w.sess.n>0&&!w.strict)rhWellReview();}
 /* ---------- bridge from ORTHO iframe ---------- */
 window.addEventListener('message',function(ev){
   var f=document.getElementById('rwFrame');
@@ -327,6 +451,8 @@ window.addEventListener('message',function(ev){
     return;
   }
   if(d.type!=='event')return;
+  rhWellTrack(d);
+  if(w.strict&&(d.sev==='danger'||d.sev==='warn'||d.sev==='eye')){rhWellBeep(d.sev);if(typeof pushAlert==='function')pushAlert(d.title+(d.body?' · '+d.body:''),d.sev==='danger'?'danger':'warn');}
   if(w.hostOn)rhWellPublish({event:d});
   rhWellSurface(d);
 });

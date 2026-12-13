@@ -89,6 +89,110 @@ pub(crate) mod android {
         })
     }
 
+    /// Range-read a borrowed stream/art URI through its FileDescriptor.
+    /// Bytes transit memory only — nothing is copied to disk (bridge contract).
+    pub fn read_media(
+        id: &str,
+        kind: &str,
+        offset: u64,
+        len: usize,
+    ) -> Result<(Vec<u8>, u64), String> {
+        with_env(|env, act| {
+            let uri_s = env
+                .new_string(format!("content://{AUTHORITY}/{kind}/{id}"))
+                .map_err(|e| e.to_string())?;
+            let uri = env
+                .call_static_method(
+                    "android/net/Uri",
+                    "parse",
+                    "(Ljava/lang/String;)Landroid/net/Uri;",
+                    &[JValue::Object(&uri_s)],
+                )
+                .map_err(|e| e.to_string())?
+                .l()
+                .map_err(|e| e.to_string())?;
+            exc(env)?;
+            let resolver = env
+                .call_method(
+                    act,
+                    "getContentResolver",
+                    "()Landroid/content/ContentResolver;",
+                    &[],
+                )
+                .map_err(|e| e.to_string())?
+                .l()
+                .map_err(|e| e.to_string())?;
+            exc(env)?;
+            let mode = env.new_string("r").map_err(|e| e.to_string())?;
+            let pfd = env
+                .call_method(
+                    &resolver,
+                    "openFileDescriptor",
+                    "(Landroid/net/Uri;Ljava/lang/String;)Landroid/os/ParcelFileDescriptor;",
+                    &[JValue::Object(&uri), JValue::Object(&mode)],
+                )
+                .map_err(|e| e.to_string())?
+                .l()
+                .map_err(|e| e.to_string())?;
+            exc(env)?;
+            if pfd.is_null() {
+                return Err("Το Intranet δεν έδωσε descriptor για το ρεύμα.".into());
+            }
+            let total = env
+                .call_method(&pfd, "getStatSize", "()J", &[])
+                .map_err(|e| e.to_string())?
+                .j()
+                .map_err(|e| e.to_string())? as u64;
+            exc(env)?;
+            let fd = env
+                .call_method(&pfd, "getFileDescriptor", "()Ljava/io/FileDescriptor;", &[])
+                .map_err(|e| e.to_string())?
+                .l()
+                .map_err(|e| e.to_string())?;
+            exc(env)?;
+            let fis = env
+                .new_object(
+                    "java/io/FileInputStream",
+                    "(Ljava/io/FileDescriptor;)V",
+                    &[JValue::Object(&fd)],
+                )
+                .map_err(|e| e.to_string())?;
+            exc(env)?;
+            let mut left = offset;
+            while left > 0 {
+                let step = left.min(1 << 20) as i64;
+                let skipped = env
+                    .call_method(&fis, "skip", "(J)J", &[JValue::Long(step)])
+                    .map_err(|e| e.to_string())?
+                    .j()
+                    .map_err(|e| e.to_string())?;
+                exc(env)?;
+                if skipped <= 0 {
+                    break;
+                }
+                left -= skipped as u64;
+            }
+            let want = len.min(2 * 1024 * 1024) as i32;
+            let buf = env.new_byte_array(want).map_err(|e| e.to_string())?;
+            let got = env
+                .call_method(&fis, "read", "([B)I", &[JValue::Object(&buf)])
+                .map_err(|e| e.to_string())?
+                .i()
+                .map_err(|e| e.to_string())?;
+            exc(env)?;
+            let _ = env.call_method(&fis, "close", "()V", &[]);
+            let _ = env.call_method(&pfd, "close", "()V", &[]);
+            let _ = exc(env);
+            if got <= 0 {
+                return Ok((Vec::new(), total));
+            }
+            let v = env
+                .convert_byte_array(buf, got)
+                .map_err(|e| e.to_string())?;
+            Ok((v, total))
+        })
+    }
+
     pub fn call(method: &str, args: &str) -> Result<String, String> {
         with_env(|env, act| {
             let resolver = env
@@ -156,6 +260,24 @@ pub(crate) mod android {
                 .into();
             Ok(s)
         })
+    }
+}
+
+/// Range read for the rhmedia:// protocol (Android only).
+pub fn media_range(
+    id: &str,
+    kind: &str,
+    offset: u64,
+    len: usize,
+) -> Result<(Vec<u8>, u64), String> {
+    #[cfg(target_os = "android")]
+    {
+        android::read_media(id, kind, offset, len)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (id, kind, offset, len);
+        Err("Τα δανεικά ρεύματα υπάρχουν μόνο στο Android με το Intranet.".into())
     }
 }
 

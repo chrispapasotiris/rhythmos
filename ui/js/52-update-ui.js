@@ -132,6 +132,7 @@ function doInstall(){
   }
   withConsent(function(){return inv('install_update');}).then(function(res){
     stopListen();minimized=false;if(pill)pill.style.display='none';
+    if(!desktop()){handoff(res);return;}
     body('<p class="sy-note">'+String(res&&res.message||'Ολοκληρώθηκε.')+'</p>');
     say(String(res&&res.message||'Η ενημέρωση επαληθεύτηκε και εγκαταστάθηκε.').slice(0,120));
   }).catch(function(e){
@@ -139,6 +140,32 @@ function doInstall(){
     if(avail)showAvailable();else idle();
     say('Αποτυχία: '+friendly(e));
   });
+}
+/* Android handoff: ο installer τρέχει στο σύστημα· η εφαρμογή ΜΕΝΕΙ ζωντανή και
+   ελέγχει την εγκατεστημένη έκδοση. Μετά το replace, ο manifest receiver
+   (MY_PACKAGE_REPLACED) ανοίγει μόνος του τον Ρυθμό στη νέα έκδοση. */
+function handoff(res){
+  var before=(document.querySelector('meta[name="app-version"]')||{}).content||'';
+  body('<p class="sy-note">'+String(res&&res.message||'Ο installer του Android άνοιξε.')+'</p>'
+   +'<p class="sy-note" id="upHand">Επιβεβαίωσε την εγκατάσταση στο παράθυρο του Android. Μόλις ολοκληρωθεί, ο Ρυθμός <strong>ανοίγει μόνος του</strong> στη νέα έκδοση — δεν χρειάζεται χειροκίνητο άνοιγμα.</p>'
+   +'<div class="sy-actions"><button type="button" class="btn btn-ghost" id="upAgain">Ξανά ο installer</button><button type="button" class="btn btn-ghost" id="upCheck">Έλεγχος έκδοσης</button></div>');
+  el('upAgain').onclick=function(){inv('install_update').then(function(r){var h=el('upHand');if(h)h.textContent=String(r&&r.message||'Ο installer άνοιξε ξανά.');}).catch(function(e){say('Αποτυχία: '+friendly(e));});};
+  var tries=0;
+  var poll=setInterval(function(){
+    tries++;
+    inv('package_version').then(function(v){
+      if(v&&before&&v!==before){
+        clearInterval(poll);
+        body('<p class="sy-note">Εγκαταστάθηκε η έκδοση '+v+'. Ο Ρυθμός επανεκκινεί μόνος του.</p>');
+        say('Η ενημέρωση εγκαταστάθηκε — αυτόματη επανεκκίνηση.');
+      }else if(tries>=40){
+        clearInterval(poll);
+        var h=el('upHand');
+        if(h)h.textContent='Δεν ολοκληρώθηκε ακόμα. Αν δεις ειδοποίηση «δεν είναι συμβατό με την τρέχουσα έκδοση Android», το σύστημα απέρριψε το APK — έλεγξε Android 7.0+ και άδεια «εγκατάσταση άγνωστων εφαρμογών» για τον Ρυθμό.';
+      }
+    }).catch(function(){clearInterval(poll);});
+  },3000);
+  el('upCheck').onclick=function(){inv('package_version').then(function(v){var h=el('upHand');if(h)h.textContent='Εγκατεστημένη έκδοση τώρα: '+v+' (στόχος: '+before+').';}).catch(function(){});};
 }
 function rollback(){
   body('<p class="sy-note">Επαναφορά στην προηγούμενη έκδοση από το τοπικά αποθηκευμένο installer — χωρίς internet.</p>'

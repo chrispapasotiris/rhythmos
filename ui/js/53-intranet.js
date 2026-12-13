@@ -64,7 +64,7 @@ function close(){
 }
 function row(it,kind){
   return '<button type="button" class="in-row" data-id="'+it.id+'" data-kind="'+kind+'">'
-    +(it.artUri?'<img src="'+it.artUri+'" alt="" loading="lazy">':'<span class="in-ph"></span>')
+    +(it.id?'<img src="rhmedia://art/'+encodeURIComponent(it.id)+'" alt="" loading="lazy">':'<span class="in-ph"></span>')
     +'<span class="in-t"><strong>'+String(it.title||it.name||'').replace(/</g,'&lt;')+'</strong>'
     +'<span>'+String(it.artist||it.category||'')+(it.durationMs?' · '+Math.round(it.durationMs/60000)+'′':'')+(it.seen?' · ✓':'')+'</span></span></button>';
 }
@@ -98,7 +98,8 @@ function showVideos(){
 function play(it,kind){
   cur=it;
   var P=el('inPlayer');
-  P.innerHTML=(kind==='video'?'<video id="inMedia" controls playsinline src="'+it.streamUri+'"></video>':'<audio id="inMedia" controls src="'+it.streamUri+'"></audio>');
+  var mu='rhmedia://stream/'+encodeURIComponent(it.id);
+  P.innerHTML=(kind==='video'?'<video id="inMedia" controls playsinline src="'+mu+'"></video>':'<audio id="inMedia" controls src="'+mu+'"></audio>');
   var m=media();
   m.onended=function(){report(true);qi++;if(queue[qi])play(queue[qi],kind);else stat('Τέλος ουράς.');};
   m.ontimeupdate=function(){var t=Date.now();if(t-lastRep>15000){lastRep=t;report(false);}};

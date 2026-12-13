@@ -23,6 +23,60 @@ mod wellness;
 
 use tauri::Manager;
 
+// ─── Command: package_version — installed versionName (update handoff poll) ───
+#[tauri::command]
+fn package_version() -> Result<String, String> {
+    #[cfg(target_os = "android")]
+    {
+        crate::intranet::android::with_env(|env, act| {
+            use jni::objects::JString;
+            let pkg = env
+                .call_method(act, "getPackageName", "()Ljava/lang/String;", &[])
+                .map_err(|e| e.to_string())?
+                .l()
+                .map_err(|e| e.to_string())?;
+            let pm = env
+                .call_method(
+                    act,
+                    "getPackageManager",
+                    "()Landroid/content/pm/PackageManager;",
+                    &[],
+                )
+                .map_err(|e| e.to_string())?
+                .l()
+                .map_err(|e| e.to_string())?;
+            let info = env
+                .call_method(
+                    &pm,
+                    "getPackageInfo",
+                    "(Ljava/lang/String;I)Landroid/content/pm/PackageInfo;",
+                    &[
+                        jni::objects::JValue::Object(&pkg),
+                        jni::objects::JValue::Int(0),
+                    ],
+                )
+                .map_err(|e| e.to_string())?
+                .l()
+                .map_err(|e| e.to_string())?;
+            crate::intranet::android::exc(env)?;
+            let vn = env
+                .get_field(&info, "versionName", "Ljava/lang/String;")
+                .map_err(|e| e.to_string())?
+                .l()
+                .map_err(|e| e.to_string())?;
+            let s: String = env
+                .get_string(&JString::from(vn))
+                .map_err(|e| e.to_string())?
+                .into();
+            Ok(s)
+        })
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        Ok(env!("CARGO_PKG_VERSION").to_string())
+    }
+}
+
 // ─── Command: wiki_fetch — native relay για τον reader Βικιπαίδειας ───
 // Το WebView fetch μπορεί να μπλοκαριστεί (CSP/CORS/δίκτυο συσκευής)· το relay
 // μιλάει μόνο με *.wikipedia.org / upload.wikimedia.org, https, με όριο χρόνου/μεγέθους.
@@ -66,7 +120,89 @@ fn wiki_fetch(url: String) -> Result<String, String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default().plugin(tauri_plugin_notification::init());
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_notification::init())
+        // rhmedia://stream/<id> | rhmedia://art/<id> — δανεικά URIs του Intranet
+        // μέσα από το δικό μας protocol (range reads μέσω FileDescriptor).
+        // Ποτέ content:// στο WebView: τα OEM WebView το στέλνουν στον system
+        // resolver/intent fallback και η εφαρμογή πετιέται έξω.
+        .register_asynchronous_uri_scheme_protocol("rhmedia", |_app, request, responder| {
+            let uri = request.uri().to_string();
+            let path = uri.split("://").nth(1).unwrap_or("").to_string();
+            let mut parts = path.split('/').filter(|s| !s.is_empty());
+            let kind = parts.next().unwrap_or("").to_string();
+            let id = parts.next().unwrap_or("").to_string();
+            let range = request
+                .headers()
+                .get("range")
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("")
+                .to_string();
+            std::thread::spawn(move || {
+                let (kind_ok, mime) = match kind.as_str() {
+                    "stream" => (true, "video/mp4"),
+                    "art" => (true, "image/jpeg"),
+                    _ => (false, "text/plain"),
+                };
+                if !kind_ok || id.is_empty() || id.contains("..") {
+                    let _ = responder.respond(
+                        tauri::http::Response::builder()
+                            .status(404)
+                            .body(b"not found".to_vec())
+                            .unwrap(),
+                    );
+                    return;
+                }
+                let mut offset: u64 = 0;
+                let mut len: usize = 2 * 1024 * 1024;
+                let mut partial = false;
+                let mut end: u64 = 0;
+                if let Some(r) = range.strip_prefix("bytes=") {
+                    let mut it = r.split('-');
+                    if let Some(s) = it.next() {
+                        offset = s.parse().unwrap_or(0);
+                    }
+                    if let Some(e) = it.next() {
+                        if !e.is_empty() {
+                            end = e.parse().unwrap_or(0);
+                            len = (end.saturating_sub(offset) + 1).min(2 * 1024 * 1024) as usize;
+                            partial = true;
+                        }
+                    }
+                }
+                match intranet::media_range(&id, &kind, offset, len) {
+                    Ok((bytes, total)) => {
+                        let n = bytes.len() as u64;
+                        let mut b = tauri::http::Response::builder()
+                            .status(if partial { 206 } else { 200 })
+                            .header("Content-Type", mime)
+                            .header("Accept-Ranges", "bytes")
+                            .header("Cache-Control", "no-store")
+                            .header("Content-Length", n.to_string());
+                        if partial {
+                            b = b.header(
+                                "Content-Range",
+                                format!(
+                                    "bytes {}-{}/{}",
+                                    offset,
+                                    offset + n.saturating_sub(1),
+                                    total
+                                ),
+                            );
+                        }
+                        let _ = responder.respond(b.body(bytes).unwrap());
+                    }
+                    Err(e) => {
+                        let _ = responder.respond(
+                            tauri::http::Response::builder()
+                                .status(502)
+                                .body(e.into_bytes())
+                                .unwrap(),
+                        );
+                    }
+                }
+            });
+        });
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
         if let Some(w) = app.get_webview_window("main") {
@@ -91,6 +227,7 @@ pub fn run() {
             intranet::intranet_detect,
             intranet::intranet_call,
             wiki_fetch,
+            package_version,
             sync::sync_host_start,
             sync::sync_host_stop,
             sync::sync_host_take,
