@@ -165,9 +165,7 @@ fn rotate(bdir: &Path) -> Result<(), String> {
             continue;
         }
         let day = age / 86_400;
-        if day > BACKUP_DAILY_DAYS {
-            remove.push(n.clone());
-        } else if kept_days.contains(&day) {
+        if day > BACKUP_DAILY_DAYS || kept_days.contains(&day) {
             remove.push(n.clone());
         } else {
             kept_days.push(day);
