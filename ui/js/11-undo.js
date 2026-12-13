@@ -29,6 +29,7 @@ function undoPerform(){
     }else if(u.kind==='fixed'){
     FIXED_DEFS.splice(Math.min(u.index,FIXED_DEFS.length),0,u.def);
     state.logs=state.logs.concat(u.logs);
+    if(window.rhSync)window.rhSync.untombLogs(state,u.logs);
     state.logs.sort(function(a,b){return a.start-b.start;});
     if(u.slots&&u.slots.length){
       if(!state.schedule)state.schedule={slots:[],status:{}};

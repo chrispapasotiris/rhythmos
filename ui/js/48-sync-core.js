@@ -16,11 +16,14 @@ function migrate(st){
     st[k].forEach(function(r){if(isObj(r)&&typeof r.updatedAt!=='number')r.updatedAt=0;});
   });
   if(typeof st.metaUpdatedAt!=='number')st.metaUpdatedAt=0;
+  if(!isObj(st.logDeleted))st.logDeleted={};
+  if(!isObj(st.planDeleted))st.planDeleted={};
   return st;
 }
 /* shadow-diff: κάθε saveState σημειώνει updatedAt ΜΟΝΟ σε ό,τι άλλαξε,
    και tombstone σε ό,τι εξαφανίστηκε. Έτσι το merge ξέρει τι είναι νεότερο. */
 var shadow=null;
+var shadowPlans=null;
 function snap(st){
   var o={};
   ARRAYS.forEach(function(k){o[k]={};(st[k]||[]).forEach(function(r){if(isObj(r)&&r.id!=null)o[k][String(r.id)]=JSON.stringify(r);});});
@@ -40,7 +43,15 @@ function stamp(st){
       Object.keys(shadow[k]).forEach(function(id){if(cur[k][id]===undefined)st.deleted[id]=t;});
     });
     if(cur.meta!==shadow.meta)st.metaUpdatedAt=t;
+    var plans=st.dailyPlans||{};
+    Object.keys(plans).forEach(function(k){
+      var s=JSON.stringify(plans[k]);
+      if(!shadowPlans||shadowPlans[k]!==s){if(isObj(plans[k]))plans[k].updatedAt=t;}
+    });
+    if(shadowPlans)Object.keys(shadowPlans).forEach(function(k){if(plans[k]===undefined)st.planDeleted[k]=t;});
   }
+  shadowPlans={};
+  Object.keys(st.dailyPlans||{}).forEach(function(k){shadowPlans[k]=JSON.stringify(st.dailyPlans[k]);});
   shadow=snap(st);
 }
 var origSave=window.saveState;
@@ -66,22 +77,33 @@ function merge(a,b){
       .filter(function(r){var d=del[String(r.id)];return !(d&&d>=(r.updatedAt||0));});
   });
   /* logs: append-only union, dedupe by id ή by (start,end,source) */
-  function lkey(l){return l.id!=null?('i'+l.id):('t'+(l.start||0)+'_'+(l.end||0)+'_'+(l.defId||l.courseId||l.kind||''));}
+  function lkey(l){return (l.type||'')+'|'+(l.id!=null?l.id:'')+'|'+(l.start||0)+'|'+(l.end||0);}
   var lm={};
   (a.logs||[]).forEach(function(l){if(isObj(l))lm[lkey(l)]=l;});
   (b.logs||[]).forEach(function(l){if(isObj(l)&&!lm[lkey(l)])lm[lkey(l)]=l;});
-  out.logs=Object.keys(lm).map(function(k){return lm[k];}).sort(function(x,y){return (x.start||0)-(y.start||0);});
+  var delL={};
+  [a.logDeleted,b.logDeleted].forEach(function(d){Object.keys(d||{}).forEach(function(k){delL[k]=Math.max(delL[k]||0,d[k]);});});
+  out.logDeleted=delL;
+  out.logs=Object.keys(lm).map(function(k){return lm[k];})
+    .filter(function(l){var d=delL[lkey(l)];return !(d&&d>=(l.updatedAt||0));})
+    .sort(function(x,y){return (x.start||0)-(y.start||0);});
   /* weeklyReviews: union χωρίς διπλότυπα */
   var seen={},rv=[];
   (a.weeklyReviews||[]).concat(b.weeklyReviews||[]).forEach(function(r){var k=JSON.stringify(r);if(!seen[k]){seen[k]=1;rv.push(r);}});
   out.weeklyReviews=rv;
   /* dailyPlans: ανά κλειδί το νεότερο */
+  var delP={};
+  [a.planDeleted,b.planDeleted].forEach(function(d){Object.keys(d||{}).forEach(function(k){delP[k]=Math.max(delP[k]||0,d[k]);});});
+  out.planDeleted=delP;
   out.dailyPlans=Object.assign({},a.dailyPlans||{});
   Object.keys(b.dailyPlans||{}).forEach(function(k){
     var av=(a.dailyPlans||{})[k],bv=b.dailyPlans[k];
+    var dp=delP[k];
+    if(dp&&dp>=(bv.updatedAt||0))return;
     if(!isObj(av)){out.dailyPlans[k]=bv;return;}
     if(isObj(bv)&&(bv.updatedAt||0)>(av.updatedAt||0))out.dailyPlans[k]=bv;
   });
+  Object.keys(out.dailyPlans).forEach(function(k){var dp=delP[k];if(dp&&dp>=((out.dailyPlans[k]||{}).updatedAt||0))delete out.dailyPlans[k];});
   /* meta (settings/pomodoro/monthly): όλο το πακέτο από τη νεότερη πλευρά */
   if((b.metaUpdatedAt||0)>(a.metaUpdatedAt||0)){
     out.settings=b.settings;out.pomodoro=b.pomodoro;out.monthly=b.monthly;out.metaUpdatedAt=b.metaUpdatedAt;
@@ -89,6 +111,16 @@ function merge(a,b){
   /* active session: ΠΟΤΕ blind merge — κρατάμε την τοπική (ασφάλεια καταγραφής) */
   out.active=a.active;
   return out;
+}
+function tombLogs(st,removed){
+  if(!isObj(st))return;
+  st.logDeleted=st.logDeleted||{};
+  var t=Date.now();
+  (removed||[]).forEach(function(l){if(isObj(l))st.logDeleted[(l.type||'')+'|'+(l.id!=null?l.id:'')+'|'+(l.start||0)+'|'+(l.end||0)]=t;});
+}
+function untombLogs(st,restored){
+  if(!isObj(st)||!isObj(st.logDeleted))return;
+  (restored||[]).forEach(function(l){if(isObj(l))delete st.logDeleted[(l.type||'')+'|'+(l.id!=null?l.id:'')+'|'+(l.start||0)+'|'+(l.end||0)];});
 }
 function b64urlEnc(s){return btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 function b64urlDec(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return decodeURIComponent(escape(atob(s)));}
@@ -117,4 +149,7 @@ window.rhSync={
   hostStop:function(){return invoke('sync_host_stop',{});},
   push:function(env,json){return invoke('sync_client_push',{envelope:env,stateJson:json});}
 };
+window.rhSync.tombLogs=tombLogs;
+window.rhSync.untombLogs=untombLogs;
+window.rhSync.lkey=function(l){return (l.type||'')+'|'+(l.id!=null?l.id:'')+'|'+(l.start||0)+'|'+(l.end||0);};
 })();

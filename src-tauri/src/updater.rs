@@ -62,11 +62,28 @@ fn consent_path(app: &tauri::AppHandle) -> Result<PathBuf, UpdateError> {
         .map_err(|e| UpdateError::Other(e.to_string()))
         .map(|d| d.join("internet-consent"))
 }
+fn consent_fresh(body: &str, now_ms: i64) -> bool {
+    // format "1:<epoch-ms>"; legacy bare "1" has no expiry -> treated as stale
+    let mut it = body.trim().splitn(2, ':');
+    if it.next() != Some("1") {
+        return false;
+    }
+    match it.next().and_then(|s| s.parse::<i64>().ok()) {
+        Some(ts) => now_ms >= ts && now_ms - ts <= 600_000, // 10 min hard TTL
+        None => false,
+    }
+}
+fn consent_now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
 fn consent_allowed(app: &tauri::AppHandle) -> bool {
     consent_path(app)
         .ok()
         .and_then(|p| std::fs::read_to_string(p).ok())
-        .map(|s| s.trim() == "1")
+        .map(|s| consent_fresh(&s, consent_now_ms()))
         .unwrap_or(false) // default OFF, fail-closed
 }
 #[tauri::command]
@@ -75,7 +92,15 @@ pub fn set_internet_consent(app: tauri::AppHandle, allowed: bool) -> Result<(), 
     if let Some(dir) = p.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    std::fs::write(p, if allowed { "1" } else { "0" }).map_err(|e| e.to_string())
+    std::fs::write(
+        p,
+        if allowed {
+            format!("1:{}", consent_now_ms())
+        } else {
+            "0".to_string()
+        },
+    )
+    .map_err(|e| e.to_string())
 }
 #[tauri::command]
 pub fn get_internet_consent(app: tauri::AppHandle) -> Result<bool, String> {
@@ -113,7 +138,9 @@ pub fn rollback_update(app: tauri::AppHandle) -> Result<InstallResult, String> {
                 std::fs::read_to_string(prev.join("state-backup.sha256")).unwrap_or_default();
             if hex::encode(Sha256::digest(&bytes)) == want.trim() {
                 let store = app.state::<crate::storage::Store>();
-                let _ = std::fs::write(store.state_path(), &bytes);
+                if let Ok(txt) = String::from_utf8(bytes.clone()) {
+                    let _ = crate::storage::write_state_locked(&store, &txt);
+                }
             }
         }
     }
@@ -324,11 +351,22 @@ async fn fetch_manifest() -> Result<Manifest, UpdateError> {
             detail: format!("HTTP {}", resp.status()),
         });
     }
-    let bytes = resp.bytes().await.map_err(|e| UpdateError::Step {
+    let mut resp = resp;
+    let mut bytes: Vec<u8> = Vec::new();
+    while let Some(chunk) = resp.chunk().await.map_err(|e| UpdateError::Step {
         step: "read-manifest".into(),
         url: MANIFEST_URL.into(),
         detail: e.to_string(),
-    })?;
+    })? {
+        if bytes.len() as u64 + chunk.len() as u64 > MAX_MANIFEST_BYTES {
+            return Err(UpdateError::Step {
+                step: "read-manifest".into(),
+                url: MANIFEST_URL.into(),
+                detail: "manifest exceeds size cap".into(),
+            });
+        }
+        bytes.extend_from_slice(&chunk);
+    }
     if bytes.len() as u64 > MAX_MANIFEST_BYTES {
         return Err(UpdateError::Step {
             step: "read-manifest".into(),
@@ -548,7 +586,7 @@ fn handoff(dest: &std::path::Path) -> Result<InstallResult, UpdateError> {
     #[cfg(target_os = "windows")]
     {
         std::process::Command::new(dest)
-            .arg("/PASSIVE")
+            .arg("/S")
             .spawn()
             .map_err(|e| UpdateError::Step {
                 step: "spawn-installer".into(),
@@ -597,7 +635,7 @@ fn handoff(dest: &std::path::Path) -> Result<InstallResult, UpdateError> {
             step: "android-handoff".into(),
             url: p,
             detail:
-                "device install handoff not yet verified on hardware; artifact staged and verified"
+                "Στο Android η εγκατάσταση είναι χειροκίνητη: άνοιξε το επαληθευμένο APK από τον φάκελο staged και επιβεβαίωσε στον system installer."
                     .into(),
         });
     }
@@ -678,5 +716,18 @@ mod tests {
         assert!(host_allowed("https://release-assets.githubusercontent.com/x").is_ok());
         assert!(host_allowed("https://evil.example/x").is_err());
         assert!(host_allowed("http://github.com/x").is_err()); // no plain http
+    }
+}
+
+#[cfg(test)]
+mod consent_tests {
+    use super::*;
+    #[test]
+    fn consent_expires_and_legacy_is_stale() {
+        assert!(consent_fresh("1:1000", 600_000 + 1000));
+        assert!(!consent_fresh("1:1000", 600_001 + 1000));
+        assert!(!consent_fresh("1", 1000));
+        assert!(!consent_fresh("0", 1000));
+        assert!(!consent_fresh("1:99999999999999", 1000));
     }
 }

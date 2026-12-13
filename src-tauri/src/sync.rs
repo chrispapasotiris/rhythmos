@@ -20,7 +20,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const PREFIX: &str = "RHYTHMOSLINK1.";
 const MAX_BODY: usize = 8 * 1024 * 1024; // encrypted request body cap
-const MAX_PLAIN: usize = 32 * 1024 * 1024; // decrypted payload cap
+const MAX_PLAIN: usize = 10 * 1024 * 1024; // aligned with import_guard::MAX_BYTES
 const MAX_HEADERS: usize = 8 * 1024;
 const TTL_SECS: u64 = 600;
 const DISCOVERY_PORT: u16 = 43211;
@@ -72,17 +72,52 @@ fn is_rfc1918(ip: &str) -> bool {
 
 /// LAN address without sending any packet (UDP "connect" only picks a route).
 fn lan_ip() -> Result<String, String> {
-    let s = UdpSocket::bind("0.0.0.0:0").map_err(|e| format!("bind: {e}"))?;
-    s.connect("8.8.8.8:80").map_err(|e| format!("route: {e}"))?;
-    let ip = s
-        .local_addr()
-        .map_err(|e| format!("addr: {e}"))?
-        .ip()
-        .to_string();
-    if !is_rfc1918(&ip) {
-        return Err("Το δίκτυο δεν είναι τοπικό (RFC1918). Άλλαξε ρόλο ή δίκτυο.".into());
+    // UDP connect sends no packets; it only picks a route. Try the internet
+    // route first, then pure-LAN routes so offline LANs still resolve a local
+    // interface without any external round trip.
+    for target in [
+        "8.8.8.8:80",
+        "192.168.255.255:80",
+        "10.255.255.255:80",
+        "172.31.255.255:80",
+    ] {
+        let s = match UdpSocket::bind("0.0.0.0:0") {
+            Ok(s) => s,
+            Err(_) => continue,
+        };
+        if s.connect(target).is_err() {
+            continue;
+        }
+        if let Ok(ip) = s.local_addr().map(|a| a.ip().to_string()) {
+            if is_rfc1918(&ip) {
+                return Ok(ip);
+            }
+        }
     }
-    Ok(ip)
+    Err("Το δίκτυο δεν είναι τοπικό (RFC1918). Άλλαξε ρόλο ή δίκτυο.".into())
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+/// Pure accept predicate for code-resolve replies: binds reply to sender IP,
+/// requires the envelope token to hash to the typed code, and a live expiry.
+fn resolve_accepts(v: &serde_json::Value, peer_ip: &str, norm: &str, now: i64) -> bool {
+    let h = v.get("h").and_then(|x| x.as_str()).unwrap_or("");
+    let hip = h.rsplit_once(':').map(|(a, _)| a).unwrap_or(h);
+    if hip != peer_ip {
+        return false;
+    }
+    let tok = v.get("t").and_then(|x| x.as_str()).unwrap_or("");
+    if code_of(tok) != norm {
+        return false;
+    }
+    let exp = v.get("e").and_then(|x| x.as_i64()).unwrap_or(0);
+    exp > now
 }
 
 fn derive_key(token: &str, salt: &[u8]) -> [u8; 32] {
@@ -202,14 +237,14 @@ fn read_request(stream: &mut TcpStream) -> Result<(String, Vec<u8>), (String, St
     Ok((path, body))
 }
 
-fn serve_one(mut stream: TcpStream) {
+fn serve_one(mut stream: TcpStream) -> bool {
     let (token, state) = {
         let g = HOST.lock().unwrap();
         match g.as_ref() {
             Some(h) if !h.used && h.expires > Instant::now() => (h.token.clone(), h.state.clone()),
             _ => {
                 http_reply(&mut stream, "410 Gone", "{\"error\":\"expired-or-used\"}");
-                return;
+                return false;
             }
         }
     };
@@ -217,18 +252,18 @@ fn serve_one(mut stream: TcpStream) {
         Ok(v) => v,
         Err((status, msg)) => {
             http_reply(&mut stream, &status, &msg);
-            return;
+            return false;
         }
     };
     if path != format!("/sync/{token}") {
         http_reply(&mut stream, "403 Forbidden", "{\"error\":\"token\"}");
-        return;
+        return false;
     }
     let v: serde_json::Value = match serde_json::from_slice(&body) {
         Ok(v) => v,
         Err(_) => {
             http_reply(&mut stream, "400 Bad Request", "{\"error\":\"json\"}");
-            return;
+            return false;
         }
     };
     let (salt, nonce, ct) = match (
@@ -239,31 +274,35 @@ fn serve_one(mut stream: TcpStream) {
         (Some(Ok(s)), Some(Ok(n)), Some(Ok(c))) => (s, n, c),
         _ => {
             http_reply(&mut stream, "400 Bad Request", "{\"error\":\"envelope\"}");
-            return;
+            return false;
         }
     };
     if salt.len() < 16 || salt.len() > 64 {
         http_reply(&mut stream, "400 Bad Request", "{\"error\":\"salt\"}");
-        return;
+        return false;
     }
     let key = derive_key(&token, &salt);
     let plain = match open(&key, &nonce, &ct) {
         Ok(p) => p,
         Err(_) => {
             http_reply(&mut stream, "400 Bad Request", "{\"error\":\"decrypt\"}");
-            return;
+            return false;
         }
     };
     let incoming = match String::from_utf8(plain) {
         Ok(s) => s,
         Err(_) => {
             http_reply(&mut stream, "400 Bad Request", "{\"error\":\"utf8\"}");
-            return;
+            return false;
         }
     };
     if serde_json::from_str::<serde_json::Value>(&incoming).is_err() {
         http_reply(&mut stream, "400 Bad Request", "{\"error\":\"state-json\"}");
-        return;
+        return false;
+    }
+    if crate::import_guard::validate_json(&incoming).is_err() {
+        http_reply(&mut stream, "400 Bad Request", "{\"error\":\"schema\"}");
+        return false;
     }
     let reply_plain = if incoming == state {
         "{\"IDENTICAL\":true}".to_string()
@@ -279,7 +318,7 @@ fn serve_one(mut stream: TcpStream) {
                 "500 Internal Server Error",
                 "{\"error\":\"seal\"}",
             );
-            return;
+            return false;
         }
     };
     let reply = serde_json::json!({
@@ -292,6 +331,7 @@ fn serve_one(mut stream: TcpStream) {
     if let Some(h) = HOST.lock().unwrap().as_mut() {
         h.used = true; // single-use: token dies after one successful exchange
     }
+    true
 }
 
 #[tauri::command]
@@ -345,8 +385,9 @@ pub fn sync_host_start(state_json: String) -> Result<HostInfo, String> {
                         http_reply(&mut s, "403 Forbidden", "{\"error\":\"non-local-peer\"}");
                         continue;
                     }
-                    serve_one(stream);
-                    break; // single-use listener
+                    if serve_one(stream) {
+                        break; // only a SUCCESSFUL exchange kills the listener
+                    }
                 }
                 Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
                     std::thread::sleep(Duration::from_millis(50));
@@ -467,8 +508,7 @@ pub fn sync_client_push(envelope: String, state_json: String) -> Result<String, 
     if state_json.len() > MAX_BODY {
         return Err("Το state ξεπερνά το όριο των 8 MB.".into());
     }
-    serde_json::from_str::<serde_json::Value>(&state_json)
-        .map_err(|_| "Μη έγκυρο state JSON.".to_string())?;
+    crate::import_guard::validate_json(&state_json).map_err(|e| format!("Μη έγκυρο state: {e}"))?;
     let mut salt = [0u8; 16];
     rand::thread_rng().fill_bytes(&mut salt);
     let key = derive_key(&t, &salt);
@@ -504,7 +544,10 @@ pub fn sync_client_push(envelope: String, state_json: String) -> Result<String, 
     let nonce = b64d(v.get("nonce").and_then(|x| x.as_str()).unwrap_or(""))?;
     let ct = b64d(v.get("ct").and_then(|x| x.as_str()).unwrap_or(""))?;
     let plain = open(&key, &nonce, &ct)?;
-    String::from_utf8(plain).map_err(|_| "Μη έγκυρη απόκριση peer.".to_string())
+    let txt = String::from_utf8(plain).map_err(|_| "Μη έγκυρη απόκριση peer.".to_string())?;
+    crate::import_guard::validate_json(&txt)
+        .map_err(|_| "Μη έγκυρη απόκριση peer (schema).".to_string())?;
+    Ok(txt)
 }
 
 /// Resolve a typed temporary code to a pairing envelope via LAN UDP broadcast.
@@ -551,7 +594,7 @@ pub fn sync_resolve_code(code: String) -> Result<String, String> {
             serde_json::from_slice(&raw).map_err(|_| "μη έγκυρο envelope".to_string())?;
         let h = v.get("h").and_then(|x| x.as_str()).unwrap_or("");
         let hip = h.rsplit_once(':').map(|(a, _)| a).unwrap_or(h);
-        if hip != peer.ip().to_string() {
+        if !resolve_accepts(&v, &peer.ip().to_string(), &norm, now_ms()) {
             continue;
         }
         return Ok(txt);
@@ -560,4 +603,57 @@ pub fn sync_resolve_code(code: String) -> Result<String, String> {
         "Δεν βρέθηκε συσκευή με αυτόν τον κωδικό στο LAN. Έλεγξε ίδιο Wi‑Fi ή σκάναρε το QR."
             .into(),
     )
+}
+
+#[cfg(test)]
+mod resolve_tests {
+    use super::*;
+    fn env(ip: &str, tok: &str, exp: i64) -> serde_json::Value {
+        serde_json::json!({"v":1,"h":format!("{ip}:1234"),"p":1234,"t":tok,"e":exp})
+    }
+    #[test]
+    fn forged_envelope_wrong_code_rejected() {
+        let tok = "A".repeat(40);
+        let norm = code_of(&tok);
+        let forged = "B".repeat(40);
+        assert!(!resolve_accepts(
+            &env("192.168.1.5", &forged, 9_999_999_999_999),
+            "192.168.1.5",
+            &norm,
+            1_000
+        ));
+    }
+    #[test]
+    fn expired_envelope_rejected() {
+        let tok = "C".repeat(40);
+        let norm = code_of(&tok);
+        assert!(!resolve_accepts(
+            &env("192.168.1.5", &tok, 500),
+            "192.168.1.5",
+            &norm,
+            1_000
+        ));
+    }
+    #[test]
+    fn wrong_source_ip_rejected() {
+        let tok = "D".repeat(40);
+        let norm = code_of(&tok);
+        assert!(!resolve_accepts(
+            &env("192.168.1.9", &tok, 9_999_999_999_999),
+            "192.168.1.5",
+            &norm,
+            1_000
+        ));
+    }
+    #[test]
+    fn honest_envelope_accepted() {
+        let tok = "E".repeat(40);
+        let norm = code_of(&tok);
+        assert!(resolve_accepts(
+            &env("192.168.1.5", &tok, 9_999_999_999_999),
+            "192.168.1.5",
+            &norm,
+            1_000
+        ));
+    }
 }

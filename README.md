@@ -23,6 +23,7 @@
 
 ## Ασφάλεια & ιδιωτικότητα
 
+- Backups: φραγμός ενός αντιγράφου ανά ώρα + διατήρηση 24 ωριαίων / 7 ημερήσιων σημείων ανάκτησης.
 - Τοπικό core χωρίς login· καμία κλήση δικτύου εκτός από έλεγχο/λήψη ενημέρωσης (GitHub allowlist, TLS, pinned manifest key) και το LAN sync (μόνο τοπικά, peer untrusted → validation στη Rust).
 - Fail-closed updater: χωρίς συγκατάθεση καμία κλήση· χωρίς έγκυρη υπογραφή καμία εγκατάσταση· caps μεγεθών/timeouts, anti-downgrade, rollback με επαληθευμένο state backup.
 - Τα κλειδιά υπογραφής ζουν **μόνο** ως secrets του ιδιωτικού repo CI· ποτέ στο binary, ποτέ στο repo.
@@ -30,6 +31,8 @@
 - Public artifacts: gitleaks full-history, license check, CycloneDX SBOM, signed SHA256SUMS, pinned action SHAs.
 
 ## Εγκατάσταση
+
+Στο Android η in-app εγκατάσταση είναι χειροκίνητη (το επαληθευμένο APK μένει staged· το ανοίγεις και επιβεβαιώνεις στον system installer) — επίτηδες fail-closed μέχρι να επαληθευτεί σε πραγματική συσκευή.
 
 Κατέβασε από τα **Releases** (δημόσιο repo `chrispapasotiris/rhythmos` — ίδιο περιεχόμενο mirror-άρεται στο ιδιωτικό):
 

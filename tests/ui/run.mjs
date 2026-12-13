@@ -183,7 +183,37 @@ ok('android brand icons copied post-init + camera permission wired', /cp -r src-
 ok('icon v2 coral accent, no amber', /CORAL = \(255, 106, 61\)/.test(readFileSync(path.join(ROOT,'scripts','make_app_icon.py'),'utf8')) && !/AMBER/.test(readFileSync(path.join(ROOT,'scripts','make_app_icon.py'),'utf8')));
 ok('petrol icon set + android adaptive + safe-area header', readFileSync(path.join(ROOT,'scripts','make_app_icon.py'),'utf8').includes('PETROL')||readFileSync(path.join(ROOT,'scripts','make_app_icon.py'),'utf8').includes('DEEP') && existsSync(path.join(ROOT,'src-tauri','icons','android','mipmap-anydpi-v26','ic_launcher.xml')) && readFileSync(path.join(ROOT,'src-tauri','icons','icon.png')).length>1000 && /env\(safe-area-inset-top/.test(readFileSync(path.join(UI,'css','01-base.css'),'utf8')));
 ok('brand meta + README current', /content="#0A5560"/.test(idxHtml) && /content="3\.0\.13"/.test(idxHtml) && /3\.0\.13/.test(readFileSync(path.join(ROOT,'README.md'),'utf8')) && /Συγχρονισμός LAN/.test(readFileSync(path.join(ROOT,'README.md'),'utf8')));
-ok('release chain: private-only jobs, mirror non-blocking, public verified, post-check resilient', (rel.match(/if: github.repository == 'chrispapasotiris\/rhythmos-dev'/g)||[]).length===3 && /continue-on-error: true/.test(rel) && /--target native/.test(rel) && /public release verified/.test(rel) && /for attempt in range\(4\)/.test(readFileSync(path.join(ROOT,'scripts','post_publish_check.py'),'utf8')));
+/* --- functional regression: sync merge (audit tickets 1,3,7) --- */
+{
+  const vm = await import('node:vm');
+  const src = readFileSync(path.join(jsDir, '48-sync-core.js'), 'utf8');
+  const sandbox = { window: {}, JSON, Date, Math, Object, Array, String, Number,
+    btoa: s => Buffer.from(s, 'binary').toString('base64'),
+    atob: s => Buffer.from(s, 'base64').toString('binary'),
+    escape, unescape, console };
+  sandbox.window = sandbox; vm.createContext(sandbox); vm.runInContext(src, sandbox);
+  const S = sandbox.rhSync;
+  const L = (id, start) => ({ type: 'fixed', id, start, end: start + 60000, dur: 1, updatedAt: start });
+  const base = { logs: [], fixedDefs: [], courses: [], monthlyDefs: [], reminders: [], deleted: {}, logDeleted: {}, planDeleted: {}, dailyPlans: {}, metaUpdatedAt: 0 };
+  const a = JSON.parse(JSON.stringify(base)); a.logs = [L('gym', 1000), L('gym', 2000), L('gym', 3000)];
+  const b = JSON.parse(JSON.stringify(base)); b.logs = [L('gym', 2000), L('gym', 4000)];
+  const m = S.merge(a, b);
+  ok('regression: same-activity sessions survive merge (ticket 1)', m.logs.length === 4);
+  const m2 = S.merge(a, JSON.parse(JSON.stringify(a)));
+  ok('regression: identical logs dedupe (ticket 1)', m2.logs.length === 3);
+  const c = JSON.parse(JSON.stringify(base)); c.logs = [L('gym', 2000)];
+  const d = JSON.parse(JSON.stringify(base)); d.logs = []; d.logDeleted = { 'fixed|gym|2000|62000': 9999 };
+  ok('regression: deleted log stays deleted (ticket 3)', S.merge(c, d).logs.length === 0);
+  const e = JSON.parse(JSON.stringify(base)); e.dailyPlans = { '2026-12-06': { slots: [], updatedAt: 10 } };
+  const f = JSON.parse(JSON.stringify(base)); f.dailyPlans = { '2026-12-06': { slots: [1], updatedAt: 20 } };
+  ok('regression: newer dailyPlan wins (ticket 7)', S.merge(e, f).dailyPlans['2026-12-06'].slots.length === 1);
+}
+ok('audit fixes wired: tombstones, plans stamp, undo, native import, boot restore', /shadowPlans/.test(readFileSync(path.join(jsDir,'48-sync-core.js'),'utf8')) && /tombLogs/.test(readFileSync(path.join(jsDir,'01-core.js'),'utf8')) && /untombLogs\(state,u.logs\)/.test(readFileSync(path.join(jsDir,'11-undo.js'),'utf8')) && /invoke\('save_state',\{json:payload\}\)/.test(readFileSync(path.join(jsDir,'40-data.js'),'utf8')) && /load_state/.test(readFileSync(path.join(jsDir,'41-stability.js'),'utf8')));
+ok('audit sync.rs: code+expiry bind, bool serve_one, schema guard, offline lan', /fn resolve_accepts/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')) && /forged_envelope_wrong_code_rejected/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')) && /fn serve_one\(mut stream: TcpStream\) -> bool/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')) && /if serve_one\(stream\)/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')) && /validate_json\(&incoming\)/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')) && /192\.168\.255\.255:80/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')));
+ok('audit storage: real write path tested, throttled + retained backups', /pub fn write_state_locked/.test(readFileSync(path.join(ROOT,'src-tauri','src','storage.rs'),'utf8')) && /real_write_path_throttles_backups/.test(readFileSync(path.join(ROOT,'src-tauri','src','storage.rs'),'utf8')) && /retention_keeps_daily_points/.test(readFileSync(path.join(ROOT,'src-tauri','src','storage.rs'),'utf8')));
+ok('audit updater: consent TTL, NSIS /S, streamed manifest cap, locked rollback', /fn consent_fresh/.test(readFileSync(path.join(ROOT,'src-tauri','src','updater.rs'),'utf8')) && /600_000/.test(readFileSync(path.join(ROOT,'src-tauri','src','updater.rs'),'utf8')) && /\.arg\("\/S"\)/.test(readFileSync(path.join(ROOT,'src-tauri','src','updater.rs'),'utf8')) && /resp\.chunk\(\)/.test(readFileSync(path.join(ROOT,'src-tauri','src','updater.rs'),'utf8')) && /write_state_locked\(&store, &txt\)/.test(readFileSync(path.join(ROOT,'src-tauri','src','updater.rs'),'utf8')));
+ok('audit hardening: single instance + strict CSP', /tauri_plugin_single_instance::init/.test(readFileSync(path.join(ROOT,'src-tauri','src','lib.rs'),'utf8')) && /tauri-plugin-single-instance = "2"/.test(readFileSync(path.join(ROOT,'src-tauri','Cargo.toml'),'utf8')) && !/"csp": null/.test(readFileSync(path.join(ROOT,'src-tauri','tauri.conf.json'),'utf8')));
+ok('release chain: private-only jobs, mirror non-blocking, public verified, post-check resilient', (rel.match(/if: github.event.repository.private \|\| github.repository == 'chrispapasotiris\/rhythmos-dev'/g)||[]).length===3 && /continue-on-error: true/.test(rel) && /--target native/.test(rel) && /public release verified/.test(rel) && /for attempt in range\(4\)/.test(readFileSync(path.join(ROOT,'scripts','post_publish_check.py'),'utf8')));
 ok('attest skipped on private (GitHub feature limit) + provenance notice', /if: \$\{\{ !github.event.repository.private \}\}/.test(rel) && /Provenance notice/.test(rel));
 ok('publish: multiline attest subjects, flattened dist, idempotent releases, public post-check', /subject-path: \|/.test(rel) && !/dist\/\*.deb, dist/.test(rel) && /Flatten bundles to dist root/.test(rel) && (rel.match(/--clobber/g)||[]).length===2 && /GITHUB_REPOSITORY: chrispapasotiris\/rhythmos/.test(rel));
 ok('seed recovery helper + guarded rotation + file output', /MATCH/.test(readFileSync(path.join(ROOT,'scripts','verify_seed.py'),'utf8')) && /--force-rotate/.test(readFileSync(path.join(ROOT,'scripts','gen_update_keys.py'),'utf8')) && /--seed-out/.test(readFileSync(path.join(ROOT,'scripts','gen_update_keys.py'),'utf8')));
@@ -201,7 +231,7 @@ ok('note button focus ring removed', /\.rh-note-btn:focus,\.rh-note-btn:focus-vi
 ok('state referenced as global binding, not window.state', !/window\.state/.test(sy));
 ok('client: centered code card, icon torch, no photo/foot buttons', /sy-step-col/.test(sy) && /sy-ico/.test(sy) && !/syPhoto/.test(sy) && !/syBack2/.test(sy) && !/syCloseScan/.test(sy));
 ok('role labels say what they do', /Σκάναρε QR ή βάλε κωδικό άλλης συσκευής/.test(sy) && /Δείξε QR και κωδικό επαλήθευσης σε αυτή τη συσκευή/.test(sy));
-ok('rust: UDP code discovery local-only + source binding', /DISCOVERY_PORT: u16 = 43211/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')) && /pub fn code_of/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')) && /hip != peer\.ip\(\)\.to_string\(\)/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')));
+ok('rust: UDP code discovery local-only + source binding', /DISCOVERY_PORT: u16 = 43211/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')) && /pub fn code_of/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')) && /resolve_accepts\(&v, &peer.ip\(\).to_string\(\), &norm, now_ms\(\)\)/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')) && /is_rfc1918\(&peer.ip\(\).to_string\(\)\)/.test(readFileSync(path.join(ROOT,'src-tauri','src','sync.rs'),'utf8')));
 ok('updater: size + hashed data backup + rollback restore', /pub size: Option<u64>/.test(readFileSync(path.join(ROOT,'src-tauri','src','updater.rs'),'utf8')) && /state-backup\.json/.test(readFileSync(path.join(ROOT,'src-tauri','src','updater.rs'),'utf8')) && /sudo dpkg -i/.test(readFileSync(path.join(ROOT,'src-tauri','src','updater.rs'),'utf8')));
 ok('signing injected inside main gradle script (accessors exist there)', readFileSync(path.join(ROOT,'scripts','android-signing.py'),'utf8').includes('re.search(r"^android') && !/apply\(from/.test(readFileSync(path.join(ROOT,'scripts','android-signing.py'),'utf8')));
 ok('CI: cmdline-tools installed explicitly + PATH exported', /commandlinetools-linux-11076708_latest\.zip/.test(readFileSync(path.join(ROOT,'.github','workflows','release.yml'),'utf8')) && /GITHUB_PATH/.test(readFileSync(path.join(ROOT,'.github','workflows','release.yml'),'utf8')));

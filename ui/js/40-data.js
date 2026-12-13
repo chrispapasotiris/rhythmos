@@ -45,8 +45,11 @@ body:'<p>Θα αντικατασταθούν <b>ΟΛΑ</b> τα τωρινά δ�
 buttons:[
 {text:'Άκυρο',class:'btn-ghost'},
 {text:'Εισαγωγή',class:'btn-primary',onClick:function(){
-try{localStorage.setItem(STORE_KEY,JSON.stringify(j));}catch(e){showToast('Αποτυχία αποθήκευσης.');return;}
-location.reload();
+var payload=JSON.stringify(j);
+var done=function(){try{localStorage.setItem(STORE_KEY,payload);}catch(e){showToast('Αποτυχία αποθήκευσης.');return;}location.reload();};
+if(window.__TAURI__&&window.__TAURI__.core&&window.__TAURI__.core.invoke){
+window.__TAURI__.core.invoke('save_state',{json:payload}).then(done).catch(function(e){showToast('Ο native φρουρός απέρριψε το αντίγραφο: '+e);});
+}else{done();}
 }}]});
 };
 r.onerror=function(){showToast('Αποτυχία ανάγνωσης του αρχείου.');};
