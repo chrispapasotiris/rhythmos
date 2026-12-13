@@ -254,7 +254,7 @@ function rhWellEyeSheet(msg){
   ov=document.createElement('div');ov.className='sy-overlay';ov.id='rhWellEye';ov.style.display='flex';
   ov.innerHTML='<div class="sy-card rw-host-card"><h3 style="margin:0 0 6px">Άνοιγμα στον υπολογιστή</h3>'
   +'<p class="muted" style="font-size:.8rem;line-height:1.5">'+(msg||'Δεν βρέθηκε υπολογιστής με ενεργή συνεδρία ευεξίας στο τοπικό δίκτυο.')+'</p>'
-  +'<p class="muted" style="font-size:.78rem;line-height:1.5">Στον υπολογιστή — <strong>χωρίς να τρέχει ο Ρυθμός</strong> — τρέξε:<br><code class="rw-cmd">python3 companion/rhythmos-wellness-host.py</code><br>Ανοίγει μόνος του τη διεπαφή στον browser και ζητά την άδεια της κάμερας. Μετά πάτα «Αναζήτηση» εδώ.</p>'
+  +'<p class="muted" style="font-size:.78rem;line-height:1.5">Στον υπολογιστή — <strong>χωρίς να τρέχει ο Ρυθμός</strong> — τρέξε:<br><code class="rw-cmd">python3 companion/rhythmos-wellness-host.py</code><br>Μένει σε αναμονή (headless)· η διεπαφή και η κάμερα ανοίγουν στον υπολογιστή όταν πατήσεις το μάτι εδώ. Μετά πάτα «Αναζήτηση».</p>'
   +'<div class="rw-remote"><input id="rwCode3" class="rw-code" maxlength="9" placeholder="Κωδικός 8 χαρακτήρων" aria-label="Κωδικός σύνδεσης">'
   +'<button type="button" class="btn btn-ghost" onclick="rhWellEyeDiscover()">Αναζήτηση</button>'
   +'<button type="button" class="btn btn-primary" onclick="rhWellEyeConnect()">Σύνδεση &amp; άνοιγμα</button>'

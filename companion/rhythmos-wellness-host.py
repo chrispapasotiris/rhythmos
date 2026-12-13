@@ -13,6 +13,7 @@
 
 Χρήση:  python3 companion/rhythmos-wellness-host.py [port]
 Τυπώνει κωδικό 8 χαρακτήρων· τον βάζεις στο κινητό (μάτι → Σύνδεση).
+Μένει headless: καμία διεπαφή/κάμερα μέχρι το μάτι να στείλει open-ui.
 """
 import http.server
 import json
@@ -39,6 +40,7 @@ STATE = {"cam": False, "run": False, "phase": "waiting", "posture": None, "bpm":
 EVENTS = []          # ring 200
 CMDS = []            # queue for the interface
 FAILS = {}           # ip -> [timestamps]
+OPENED = False       # η διεπαφή ανοίγει ΜΟΝΟ με ρητή ενέργεια (μάτι / χειροκίνητο URL)
 
 
 def lan_ip():
@@ -172,7 +174,13 @@ class Hub(http.server.BaseHTTPRequestHandler):
             if not self._peer_ok():
                 return
             if v.get("cmd") == "open-ui":
-                threading.Thread(target=lambda: webbrowser.open(f"http://127.0.0.1:{PORT}/"), daemon=True).start()
+                global OPENED
+                if not OPENED:
+                    OPENED = True
+                    threading.Thread(target=lambda: webbrowser.open(f"http://127.0.0.1:{PORT}/"), daemon=True).start()
+                else:
+                    with LOCK:
+                        CMDS.append({"cmd": "resume"})
             with LOCK:
                 CMDS.append(v)
                 if len(CMDS) > 64:
@@ -237,8 +245,8 @@ def main():
     print(f"  LAN:      http://{IP}:{PORT}/")
     print(f"  ΚΩΔΙΚΟΣ ΓΙΑ ΤΟ ΚΙΝΗΤΟ:  {CODE}")
     print("  Στο κινητό: γρανάζι → Ευεξία → μάτι → Σύνδεση & άνοιγμα.")
+    print("  Headless: η διεπαφή/κάμερα ανοίγουν ΜΟΝΟ με το μάτι (ή δικό σου άνοιγμα του URL).")
     print("=" * 62)
-    threading.Thread(target=lambda: (time.sleep(0.7), webbrowser.open(f"http://127.0.0.1:{PORT}/")), daemon=True).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

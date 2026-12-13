@@ -4,7 +4,7 @@
 Χρονοδιαχείριση για φοιτητές: όρια, στόχοι, pomodoro, πρόγραμμα, ύπνος, στατιστικά, σαρωτής PDF και ήχοι εστίασης.
 **Όλα τα δεδομένα μένουν στη συσκευή.** Καθόλου accounts, καθόλου cloud, καθόλου telemetry.
 
-Έκδοση: **3.0.35** · Άδεια: **PolyForm Noncommercial 1.0.0** · Εικονίδιο: petrol ρολόι με coral δείκτη (γεωμετρία τύπου Google Clock / Proton· adaptive Android + legacy).
+Έκδοση: **3.0.36** · Άδεια: **PolyForm Noncommercial 1.0.0** · Εικονίδιο: petrol ρολόι με coral δείκτη (γεωμετρία τύπου Google Clock / Proton· adaptive Android + legacy).
 
 ## Χαρακτηριστικά
 
@@ -88,7 +88,8 @@ PolyForm Noncommercial License 1.0.0 — © Ρυθμός contributors.
 python3 companion/rhythmos-wellness-host.py          # θύρα 43210 προεπιλογή
 ```
 
-Τυπώνει κωδικό 8 χαρακτήρων και ανοίγει μόνος του τη διεπαφή στον browser (η κάμερα
+Τυπώνει κωδικό 8 χαρακτήρων και **μένει headless** — καμία διεπαφή/κάμερα μέχρι να
+πατήσεις το μάτι στο κινητό (`open-ui`) ή να ανοίξεις μόνος σου το URL (η κάμερα
 ζητά άδεια από τον browser). Στο κινητό: γρανάζι → Ευεξία → **μάτι** → «Σύνδεση & άνοιγμα».
 Το μάτι στέλνει `open-ui` μέσω LAN· ο companion ανοίγει τη διεπαφή/κάμερα στον υπολογιστή.
 Ίδιο συμβόλαιο με το ενσωματωμένο hub (`wellness.rs`): UDP 43212 discovery,
