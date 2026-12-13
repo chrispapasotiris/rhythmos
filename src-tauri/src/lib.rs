@@ -29,12 +29,18 @@ use tauri::Manager;
 // μιλάει μόνο με *.wikipedia.org / upload.wikimedia.org, https, με όριο χρόνου/μεγέθους.
 #[tauri::command]
 fn wiki_fetch(url: String) -> Result<String, String> {
-    let u = url::Url::parse(&url).map_err(|e| e.to_string())?;
-    if u.scheme() != "https" {
-        return Err("https μόνο".into());
-    }
-    let host = u.host_str().unwrap_or("");
-    if !(host.ends_with(".wikipedia.org") || host == "upload.wikimedia.org") {
+    // Χωρίς crate `url`: καθαρή εξαγωγή host από το https URL (scheme/host/port/userinfo).
+    let rest = url.strip_prefix("https://").ok_or("https μόνο")?;
+    let host_port = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host = host_port
+        .rsplit('@')
+        .next()
+        .unwrap_or("")
+        .split(':')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if host.is_empty() || !(host.ends_with(".wikipedia.org") || host == "upload.wikimedia.org") {
         return Err("μη επιτρεπτός host".into());
     }
     let cli = reqwest::blocking::Client::builder()
@@ -42,7 +48,7 @@ fn wiki_fetch(url: String) -> Result<String, String> {
         .build()
         .map_err(|e| e.to_string())?;
     let r = cli
-        .get(u)
+        .get(url.as_str())
         .header(
             "User-Agent",
             "Rhythmos/3.0 (study timer; in-app wiki reader)",
