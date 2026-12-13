@@ -88,3 +88,15 @@ html.compact .sync-btn svg{width:18px;height:18px}
 .up-pill button{width:24px;height:24px;flex:0 0 auto;border:0;border-radius:8px;background:var(--soft);color:var(--muted);cursor:pointer;font-size:.7rem}
 
 #toast{max-width:min(340px,calc(100vw - 28px))!important;white-space:normal;font-size:.78rem;font-weight:600;line-height:1.45;border-radius:14px}
+
+.in-list{overflow:auto;max-height:34vh;display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.in-row{display:flex;gap:10px;align-items:center;text-align:left;border:1px solid var(--card-border);background:var(--card);border-radius:12px;padding:8px;cursor:pointer}
+.in-row img{width:40px;height:40px;border-radius:8px;object-fit:cover}
+.in-ph{width:40px;height:40px;border-radius:8px;background:var(--soft);flex:0 0 auto}
+.in-t{display:flex;flex-direction:column;min-width:0}
+.in-t strong{font-size:.8rem}
+.in-t span{font-size:.68rem;color:var(--muted)}
+.in-player{margin-top:8px}
+.in-player video{width:100%;max-height:38vh;background:#000;border-radius:12px}
+.in-player audio{width:100%}
+.in-tabs{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}

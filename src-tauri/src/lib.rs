@@ -14,6 +14,7 @@
 //! they layer ON TOP of these boundaries, not inside them.
 
 mod import_guard;
+mod intranet;
 mod storage;
 mod sync;
 mod tools;
@@ -44,6 +45,8 @@ pub fn run() {
             storage::save_state,
             storage::list_backups,
             import_guard::validate_backup,
+            intranet::intranet_detect,
+            intranet::intranet_call,
             sync::sync_host_start,
             sync::sync_host_stop,
             sync::sync_host_take,

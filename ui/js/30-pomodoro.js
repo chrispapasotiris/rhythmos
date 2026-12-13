@@ -217,6 +217,7 @@ else{
 if(state.active)endSession(true);
 p.cycleCount=before+1;
 p.phase='break';p.phaseEndsAt=Date.now()+pm.breakMin*60000;
+if(window.rhIntranet)window.rhIntranet.suggest();
 saveState();
 pushAlert({title:'Κύκλος ολοκληρώθηκε',message:'Διάλειμμα '+pm.breakMin+'λ.',buttons:[{text:'Εντάξει',class:'btn-primary'},{text:'Παράλειψη',class:'btn-ghost',onClick:function(){startNextCycle();}}]});
 render();try{updateFocusOverlay(true);}catch(e){}

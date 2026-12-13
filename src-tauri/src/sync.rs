@@ -97,13 +97,6 @@ fn lan_ip() -> Result<String, String> {
     Err("Το δίκτυο δεν είναι τοπικό (RFC1918). Άλλαξε ρόλο ή δίκτυο.".into())
 }
 
-fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0)
-}
-
 /// Pure accept predicate for code-resolve replies: binds reply to sender IP,
 /// requires the envelope token to hash to the typed code, and a live expiry.
 fn resolve_accepts(v: &serde_json::Value, peer_ip: &str, norm: &str, now: i64) -> bool {
@@ -594,7 +587,7 @@ pub fn sync_resolve_code(code: String) -> Result<String, String> {
             serde_json::from_slice(&raw).map_err(|_| "μη έγκυρο envelope".to_string())?;
         let h = v.get("h").and_then(|x| x.as_str()).unwrap_or("");
         let hip = h.rsplit_once(':').map(|(a, _)| a).unwrap_or(h);
-        if !resolve_accepts(&v, &peer.ip().to_string(), &norm, now_ms()) {
+        if !resolve_accepts(&v, &peer.ip().to_string(), &norm, now_ms() as i64) {
             continue;
         }
         return Ok(txt);

@@ -3217,6 +3217,7 @@ dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
  "hex",
+ "jni",
  "pbkdf2",
  "rand 0.8.8",
  "reqwest 0.12.28",
