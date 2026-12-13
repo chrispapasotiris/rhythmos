@@ -1,46 +1,75 @@
 #!/usr/bin/env python3
-"""Post-`tauri android init`: grant the WebView a real camera path.
-
-1) AndroidManifest.xml: add android.permission.CAMERA (fail closed if the
-   manifest layout is unrecognised - a scanner without permission is broken).
-2) MainActivity.kt: request the runtime permission once at startup using plain
-   framework APIs (no androidx dependency). The camera itself still opens ONLY
-   after the user's explicit consent press inside the app; this prompt merely
-   makes the OS grant possible. Graceful notice if the template changes.
+"""Post-init Android patches (idempotent, run after `tauri android init`):
+1) Manifest: CAMERA + REQUEST_INSTALL_PACKAGES permissions. The runtime CAMERA
+   prompt is NEVER requested at startup — only when a tool actually opens the
+   camera (webview getUserMedia -> OS prompt at that moment).
+2) FileProvider so the verified update APK can be handed to the system installer.
+3) res/xml/rh_file_paths.xml backing the provider.
+4) App label under the launcher icon = «Ρυθμός».
+5) androidx.core dependency (FileProvider) in app build.gradle.kts.
 """
 import pathlib
 import re
 import sys
 
-root = pathlib.Path("src-tauri/gen/android/app/src/main")
-man = root / "AndroidManifest.xml"
-if not man.is_file():
-    sys.exit("android-camera: AndroidManifest.xml missing (run tauri android init first)")
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+GEN = ROOT / "src-tauri" / "gen" / "android"
+man = GEN / "app" / "src" / "main" / "AndroidManifest.xml"
+if not man.exists():
+    print("::error::android-post: AndroidManifest.xml missing")
+    sys.exit(1)
 t = man.read_text(encoding="utf-8")
-if "android.permission.CAMERA" not in t:
-    m = re.search(r"<manifest[^>]*>", t)
-    if not m:
-        sys.exit("android-camera: unrecognised manifest layout (fail closed)")
-    t = t[: m.end()] + '\n    <uses-permission android:name="android.permission.CAMERA" />' + t[m.end():]
-    man.write_text(t, encoding="utf-8")
-    print("android-camera: CAMERA permission added to manifest")
+for perm in ("android.permission.CAMERA", "android.permission.REQUEST_INSTALL_PACKAGES"):
+    if perm not in t:
+        m = re.search(r"<manifest[^>]*>", t)
+        t = t[: m.end()] + '\n    <uses-permission android:name="' + perm + '" />' + t[m.end():]
+        print("android-post: " + perm + " added")
+if "androidx.core.content.FileProvider" not in t:
+    m = re.search(r"<application[^>]*>", t)
+    prov = (
+        '\n        <provider'
+        '\n            android:name="androidx.core.content.FileProvider"'
+        '\n            android:authorities="${applicationId}.fileprovider"'
+        '\n            android:exported="false"'
+        '\n            android:grantUriPermissions="true">'
+        '\n            <meta-data'
+        '\n                android:name="android.support.FILE_PROVIDER_PATHS"'
+        '\n                android:resource="@xml/rh_file_paths" />'
+        '\n        </provider>'
+    )
+    t = t[: m.end()] + prov + t[m.end():]
+    print("android-post: FileProvider added")
+man.write_text(t, encoding="utf-8")
 
-kt = next(root.glob("java/**/MainActivity.kt"), None) or next(root.glob("kotlin/**/MainActivity.kt"), None)
-if kt is None:
-    print("::notice::android-camera: MainActivity.kt not found - runtime prompt skipped")
-    sys.exit(0)
-k = kt.read_text(encoding="utf-8")
-if "permission.CAMERA" not in k:
-    anchor = "super.onCreate(savedInstanceState)"
-    if anchor in k:
-        inject = (
-            anchor
-            + "\n    if (checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {"
-            + "\n      requestPermissions(arrayOf(android.Manifest.permission.CAMERA), 4201)"
-            + "\n    }"
-        )
-        k = k.replace(anchor, inject, 1)
-        kt.write_text(k, encoding="utf-8")
-        print("android-camera: runtime CAMERA request added to MainActivity")
-    else:
-        print("::notice::android-camera: onCreate anchor missing - runtime prompt skipped")
+xml = GEN / "app" / "src" / "main" / "res" / "xml"
+xml.mkdir(parents=True, exist_ok=True)
+(xml / "rh_file_paths.xml").write_text(
+    '<?xml version="1.0" encoding="utf-8"?>\n<paths>\n    <root-path name="rh_root" path="." />\n</paths>\n',
+    encoding="utf-8",
+)
+
+strings = GEN / "app" / "src" / "main" / "res" / "values" / "strings.xml"
+if strings.exists():
+    s = strings.read_text(encoding="utf-8")
+    s2 = re.sub(r'(<string name="app_name">)[^<]*(</string>)', r'\1Ρυθμός\2', s)
+    if s2 != s:
+        strings.write_text(s2, encoding="utf-8")
+        print("android-post: app label = Ρυθμός")
+else:
+    strings.parent.mkdir(parents=True, exist_ok=True)
+    strings.write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="app_name">Ρυθμός</string>\n</resources>\n',
+        encoding="utf-8",
+    )
+    print("android-post: strings.xml created with label Ρυθμός")
+
+gradle = GEN / "app" / "build.gradle.kts"
+if gradle.exists():
+    g = gradle.read_text(encoding="utf-8")
+    if "androidx.core:core" not in g:
+        m = re.search(r"dependencies\s*\{", g)
+        if m:
+            g = g[: m.end()] + '\n    implementation("androidx.core:core:1.13.1")' + g[m.end():]
+            gradle.write_text(g, encoding="utf-8")
+            print("android-post: androidx.core dependency added")
+print("android-post: done (no startup camera request)")

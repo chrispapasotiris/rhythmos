@@ -13,9 +13,12 @@ function fmtB(n){if(n==null)return '—';return n>1048576?(n/1048576).toFixed(1)
 function fmtT(s){if(s==null||!isFinite(s))return '—';s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
 function friendly(e){
   var m=String(e&&e.message||e);
+  if(/api-rate-limit|rate limit/i.test(m))return 'Όριο αιτημάτων στο GitHub — δοκίμασε σε λίγο.';
+  if(/android-handoff/.test(m))return 'Η εγκατάσταση χρειάζεται επιβεβαίωση στον installer του συστήματος.';
   var h=m.match(/HTTP (\d{3})/);
-  if(h)return 'HTTP '+h[1]+(h[1]==='404'?' — δεν υπάρχει ακόμα δημοσιευμένο release.':'');
-  return m.slice(0,140);
+  if(h)return h[1]==='404'?'Δεν υπάρχει ακόμα δημοσιευμένο release.':'HTTP '+h[1]+' — δοκίμασε αργότερα.';
+  m=m.replace(/url=\S+/g,'').replace(/step=[\w-]+/g,'').replace(/\s+/g,' ').trim();
+  return m.slice(0,120)||'Άγνωστο σφάλμα.';
 }
 function say(m){if(typeof window.showToast==='function')window.showToast(m);else if(typeof window.toast==='function')window.toast(m);}
 function desktop(){return !!(window.rhShellIsOn&&window.rhShellIsOn());}
@@ -24,6 +27,7 @@ function close(){stopListen();minimized=false;if(root)root.style.display='none';
 function place(){
   if(!root)return;
   var card=root.querySelector('.sy-card'),b=el('updateBtn');
+  if(window.innerWidth<=700){card.style.left='';card.style.top='';card.style.width='';card.style.removeProperty('--sy-caret');return;}
   var vw=window.innerWidth,vh=window.innerHeight,w=Math.min(380,vw-24);
   var r=b?b.getBoundingClientRect():{left:vw-52,right:vw-12,bottom:56};
   var right=Math.max(12+w,Math.min(vw-12,r.right)),left=right-w;
@@ -129,11 +133,11 @@ function doInstall(){
   withConsent(function(){return inv('install_update');}).then(function(res){
     stopListen();minimized=false;if(pill)pill.style.display='none';
     body('<p class="sy-note">'+String(res&&res.message||'Ολοκληρώθηκε.')+'</p>');
-    say('Η ενημέρωση επαληθεύτηκε και εγκαταστάθηκε.');
+    say(String(res&&res.message||'Η ενημέρωση επαληθεύτηκε και εγκαταστάθηκε.').slice(0,120));
   }).catch(function(e){
     stopListen();minimized=false;if(pill)pill.style.display='none';
     if(avail)showAvailable();else idle();
-    say('Αποτυχία εγκατάστασης: '+friendly(e)+' — το επαληθευμένο αρχείο μένει staged.');
+    say('Αποτυχία: '+friendly(e));
   });
 }
 function rollback(){

@@ -13,14 +13,14 @@
 const AUTHORITY: &str = "app.intranet.mobile.bridge";
 
 #[cfg(target_os = "android")]
-mod android {
+pub(crate) mod android {
     use jni::objects::{JObject, JString, JValue};
     use jni::JNIEnv;
 
     const AUTHORITY: &str = "app.intranet.mobile.bridge";
 
     /// Clear any pending Java exception; SecurityException gets the contract message.
-    fn exc(env: &mut JNIEnv) -> Result<(), String> {
+    pub(crate) fn exc(env: &mut JNIEnv) -> Result<(), String> {
         if env.exception_check().unwrap_or(false) {
             let sec = env
                 .exception_occurred()
@@ -42,7 +42,7 @@ mod android {
 
     /// Attach this thread to the JVM tao already initialised (ndk-context) and
     /// hand the Activity jobject to the closure as a plain android.content.Context.
-    fn with_env<T, F>(f: F) -> Result<T, String>
+    pub(crate) fn with_env<T, F>(f: F) -> Result<T, String>
     where
         F: FnOnce(&mut JNIEnv, &JObject) -> Result<T, String>,
     {

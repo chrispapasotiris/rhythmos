@@ -121,3 +121,19 @@ html.compact .sync-btn svg{width:18px;height:18px}
 .pd-vnav button:hover{background:var(--primary);color:#fff}
 .pd-vnav input[type=range]{flex:1;accent-color:var(--primary)}
 .pd-vwrap .pd-err{padding:0 14px 6px}
+
+/* toast: ΚΑΤΩ μέρος της οθόνης, πάνω από tab bar και ΠΑΝΩ από κάθε panel/overlay */
+#toast{top:auto!important;bottom:calc(92px + env(safe-area-inset-bottom))!important;z-index:5000;max-width:min(340px,calc(100vw - 28px))!important;font-size:.8rem;line-height:1.35;border-radius:14px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+#toast.show{transform:translateX(-50%) translateY(0)}
+html.compact #toast{bottom:calc(84px + env(safe-area-inset-bottom))!important}
+/* κινητό: το panel ενημερώσεων = bottom sheet όπως το Orbit, όχι στριμωγμένο popover */
+@media(max-width:700px){
+.up-card{position:fixed;height:auto;max-height:min(72dvh,560px);width:100%;max-width:none;left:0!important;right:0;bottom:0;top:auto!important;border-radius:22px 22px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));transform-origin:bottom center;animation:sy-up .22s ease}
+.up-card::before{display:none}
+#upBody{max-height:calc(72dvh - 150px);overflow:auto;scrollbar-width:thin;scrollbar-color:var(--primary) transparent}
+#upBody::-webkit-scrollbar{width:8px}
+#upBody::-webkit-scrollbar-thumb{background:var(--primary);border-radius:99px}
+#upBody::-webkit-scrollbar-track{background:var(--soft)}
+}
+@keyframes sy-up{from{transform:translateY(24px);opacity:.4}to{transform:translateY(0);opacity:1}}
+@media(prefers-reduced-motion:reduce){.up-card{animation:none}}

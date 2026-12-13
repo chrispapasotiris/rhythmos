@@ -78,8 +78,6 @@ html.compact #healthBreakBar{bottom:calc(160px + env(safe-area-inset-bottom))!im
 .hb-track{border-radius:var(--r-pill)}
 
 /* --- μηνύματα: πάνω ζώνη, τρεις διακριτές γραμμές --- */
-#toast{top:calc(72px + env(safe-area-inset-top));bottom:auto!important;max-width:min(340px,calc(100% - 28px));border-radius:var(--r-pill)}
-html.compact #toast{top:calc(64px + env(safe-area-inset-top));bottom:auto!important}
 #notifToast{top:calc(126px + env(safe-area-inset-top))!important;bottom:auto!important;max-width:min(340px,calc(100% - 28px))!important;border-radius:var(--r-control)!important;box-shadow:var(--shadow-float)!important}
 #undoToast{top:calc(184px + env(safe-area-inset-top))!important;bottom:auto!important;max-width:min(340px,calc(100% - 28px))!important;border-radius:var(--r-control)!important;box-shadow:var(--shadow-float)!important}
 

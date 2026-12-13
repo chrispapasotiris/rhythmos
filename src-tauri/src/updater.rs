@@ -628,16 +628,165 @@ fn handoff(dest: &std::path::Path) -> Result<InstallResult, UpdateError> {
     }
     #[cfg(target_os = "android")]
     {
-        // APK install goes through the system package installer (user confirms).
-        // Wired via the Android side; until verified on a real device we fail
-        // closed with the verified artifact left staged.
-        return Err(UpdateError::Step {
-            step: "android-handoff".into(),
-            url: p,
-            detail:
-                "Στο Android η εγκατάσταση είναι χειροκίνητη: άνοιξε το επαληθευμένο APK από τον φάκελο staged και επιβεβαίωσε στον system installer."
-                    .into(),
+        // Verified APK -> system package installer via FileProvider + ACTION_VIEW.
+        // If "install unknown apps" is not granted for our package we open the
+        // exact settings screen instead of failing silently (fail closed, user acts).
+        let staged = p.clone();
+        let handoff = crate::intranet::android::with_env(|env, act| {
+            use jni::objects::{JString, JValue};
+            let pkg = env
+                .call_method(act, "getPackageName", "()Ljava/lang/String;", &[])
+                .map_err(|e| e.to_string())?
+                .l()
+                .map_err(|e| e.to_string())?;
+            let pkg_str: String = env
+                .get_string(&JString::from(pkg))
+                .map_err(|e| e.to_string())?
+                .into();
+            let sdk = env
+                .get_static_field("android/os/Build$VERSION", "SDK_INT", "I")
+                .map_err(|e| e.to_string())?
+                .i()
+                .map_err(|e| e.to_string())?;
+            if sdk >= 26 {
+                let pm = env
+                    .call_method(
+                        act,
+                        "getPackageManager",
+                        "()Landroid/content/pm/PackageManager;",
+                        &[],
+                    )
+                    .map_err(|e| e.to_string())?
+                    .l()
+                    .map_err(|e| e.to_string())?;
+                let can = env
+                    .call_method(&pm, "canRequestPackageInstalls", "()Z", &[])
+                    .map_err(|e| e.to_string())?
+                    .z()
+                    .map_err(|e| e.to_string())?;
+                crate::intranet::android::exc(env)?;
+                if !can {
+                    let pu = env
+                        .new_string(format!("package:{pkg_str}"))
+                        .map_err(|e| e.to_string())?;
+                    let uri = env
+                        .call_static_method(
+                            "android/net/Uri",
+                            "parse",
+                            "(Ljava/lang/String;)Landroid/net/Uri;",
+                            &[JValue::Object(&pu)],
+                        )
+                        .map_err(|e| e.to_string())?
+                        .l()
+                        .map_err(|e| e.to_string())?;
+                    let act_name = env
+                        .new_string("android.settings.MANAGE_UNKNOWN_APP_SOURCES")
+                        .map_err(|e| e.to_string())?;
+                    let intent = env
+                        .new_object(
+                            "android/content/Intent",
+                            "(Ljava/lang/String;Landroid/net/Uri;)V",
+                            &[JValue::Object(&act_name), JValue::Object(&uri)],
+                        )
+                        .map_err(|e| e.to_string())?;
+                    env.call_method(
+                        &intent,
+                        "addFlags",
+                        "(I)Landroid/content/Intent;",
+                        &[JValue::Int(0x1000_0000)],
+                    )
+                    .map_err(|e| e.to_string())?;
+                    env.call_method(
+                        act,
+                        "startActivity",
+                        "(Landroid/content/Intent;)V",
+                        &[JValue::Object(&intent)],
+                    )
+                    .map_err(|e| e.to_string())?;
+                    crate::intranet::android::exc(env)?;
+                    return Ok(
+                        "Άνοιξαν οι ρυθμίσεις «Εγκατάσταση άγνωστων εφαρμογών» — επίτρεψε τον Ρυθμό και ξαναπάτα «Εγκατάσταση»."
+                            .to_string(),
+                    );
+                }
+            }
+            let path = env.new_string(&staged).map_err(|e| e.to_string())?;
+            let file = env
+                .new_object(
+                    "java/io/File",
+                    "(Ljava/lang/String;)V",
+                    &[JValue::Object(&path)],
+                )
+                .map_err(|e| e.to_string())?;
+            let auth = env
+                .new_string(format!("{pkg_str}.fileprovider"))
+                .map_err(|e| e.to_string())?;
+            let uri = env
+                .call_static_method(
+                    "androidx/core/content/FileProvider",
+                    "getUriForFile",
+                    "(Landroid/content/Context;Ljava/lang/String;Ljava/io/File;)Landroid/net/Uri;",
+                    &[
+                        JValue::Object(act),
+                        JValue::Object(&auth),
+                        JValue::Object(&file),
+                    ],
+                )
+                .map_err(|e| e.to_string())?
+                .l()
+                .map_err(|e| e.to_string())?;
+            crate::intranet::android::exc(env)?;
+            let view = env
+                .new_string("android.intent.action.VIEW")
+                .map_err(|e| e.to_string())?;
+            let intent = env
+                .new_object(
+                    "android/content/Intent",
+                    "(Ljava/lang/String;)V",
+                    &[JValue::Object(&view)],
+                )
+                .map_err(|e| e.to_string())?;
+            let mime = env
+                .new_string("application/vnd.android.package-archive")
+                .map_err(|e| e.to_string())?;
+            env.call_method(
+                &intent,
+                "setDataAndType",
+                "(Landroid/net/Uri;Ljava/lang/String;)Landroid/content/Intent;",
+                &[JValue::Object(&uri), JValue::Object(&mime)],
+            )
+            .map_err(|e| e.to_string())?;
+            // FLAG_ACTIVITY_NEW_TASK | FLAG_GRANT_READ_URI_PERMISSION
+            env.call_method(
+                &intent,
+                "addFlags",
+                "(I)Landroid/content/Intent;",
+                &[JValue::Int(0x1000_0000 | 0x1)],
+            )
+            .map_err(|e| e.to_string())?;
+            env.call_method(
+                act,
+                "startActivity",
+                "(Landroid/content/Intent;)V",
+                &[JValue::Object(&intent)],
+            )
+            .map_err(|e| e.to_string())?;
+            crate::intranet::android::exc(env)?;
+            Ok(
+                "Άνοιξε ο installer του συστήματος — επιβεβαίωσε την εγκατάσταση του Ρυθμού."
+                    .to_string(),
+            )
         });
+        return handoff
+            .map(|message| InstallResult {
+                message,
+                staged_path: p.clone(),
+            })
+            .map_err(|detail| UpdateError::Step {
+                step: "android-handoff".into(),
+                url: p,
+                detail,
+            });
     }
     #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "android")))]
     {
