@@ -263,3 +263,4 @@ html.compact .focus-overlay .fo-timer{font-size:3.4rem}
 
 .rh-w-badge{background:none!important;box-shadow:none!important;width:48px;height:48px;min-width:48px;padding:0;border-radius:14px;overflow:hidden}
 .onboarding-icon svg{display:block}
+.onboarding-icon.has-svg{background:none!important;box-shadow:none!important;width:64px;height:64px;min-width:64px;border-radius:18px;overflow:hidden}

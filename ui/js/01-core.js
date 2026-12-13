@@ -501,13 +501,13 @@ function showOnboarding(){
   ov.appendChild(step);document.body.appendChild(ov);
   function rs(){
     var s=steps[cur];
-    ic.innerHTML=s.icon;h2.textContent=s.title;p.textContent=s.text;
+    ic.innerHTML=s.icon;ic.classList.toggle('has-svg',String(s.icon).indexOf('<svg')===0);h2.textContent=s.title;p.textContent=s.text;
     dots.innerHTML='';
     steps.forEach(function(_,i){var d=document.createElement('div');d.className='onboarding-dot'+(i===cur?' active':'');dots.appendChild(d);});
     bBack.textContent=cur>0?'Πίσω':'Παράλειψη';
     bNext.textContent=cur===steps.length-1?'Ξεκίνα':'Συνέχεια';
   }
-  function finish(){state.onboardingComplete=true;rhObLive=null;saveState();ov.remove();showToast('Καλώς ήρθες!');}
+  function finish(){state.onboardingComplete=true;rhObLive=null;try{saveState();}catch(e){}ov.remove();try{showToast('Καλώς ήρθες!');}catch(e){}}
   bBack.addEventListener('click',function(){if(cur>0){cur--;rs();}else finish();});
   bNext.addEventListener('click',function(){if(cur===steps.length-1)finish();else{cur++;rs();}});
   ov.addEventListener('keydown',function(e){
