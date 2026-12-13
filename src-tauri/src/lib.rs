@@ -23,7 +23,6 @@ mod wellness;
 
 use tauri::Manager;
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
 // ─── Command: wiki_fetch — native relay για τον reader Βικιπαίδειας ───
 // Το WebView fetch μπορεί να μπλοκαριστεί (CSP/CORS/δίκτυο συσκευής)· το relay
 // μιλάει μόνο με *.wikipedia.org / upload.wikimedia.org, https, με όριο χρόνου/μεγέθους.
@@ -65,6 +64,7 @@ fn wiki_fetch(url: String) -> Result<String, String> {
     Ok(t)
 }
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default().plugin(tauri_plugin_notification::init());
     #[cfg(desktop)]

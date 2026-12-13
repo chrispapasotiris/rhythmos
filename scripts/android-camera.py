@@ -46,6 +46,34 @@ if t2 != t:
     man.write_text(t2, encoding="utf-8")
     print("android-post: literal android:label -> @string/app_name")
 
+# Προσανατολισμός: ΑΚΟΛΟΥΘΕΙ τη ρύθμιση του κινητού (κλείδωμα portrait ή auto-rotate).
+# unspecified = αποφασίζει το σύστημα· καμία επιβολή από την εφαρμογή.
+t = man.read_text(encoding="utf-8")
+if "android:screenOrientation=" in t:
+    t2 = re.sub(r'android:screenOrientation="[^"]*"', 'android:screenOrientation="unspecified"', t)
+else:
+    t2 = re.sub(r'(<activity\b[^>]*?)(/?>)', r'\1 android:screenOrientation="unspecified"\2', t, count=1)
+if t2 != t:
+    t = t2
+    print("android-post: screenOrientation=unspecified (follows system rotation setting)")
+NEED = "orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode|locale"
+m = re.search(r"<activity\b[^>]*>", t)
+if m:
+    tag = m.group(0)
+    cm = re.search(r'android:configChanges="([^"]*)"', tag)
+    if cm:
+        have = set(cm.group(1).split("|"))
+        missing = [x for x in NEED.split("|") if x not in have]
+        if missing:
+            tag2 = tag.replace(cm.group(0), 'android:configChanges="' + cm.group(1) + "|" + "|".join(missing) + '"')
+            t = t.replace(tag, tag2, 1)
+            print("android-post: configChanges += " + "|".join(missing))
+    else:
+        tag2 = tag[:-1] + ' android:configChanges="' + NEED + '">'
+        t = t.replace(tag, tag2, 1)
+        print("android-post: configChanges added (no activity recreate on rotate)")
+man.write_text(t, encoding="utf-8")
+
 xml = GEN / "app" / "src" / "main" / "res" / "xml"
 xml.mkdir(parents=True, exist_ok=True)
 (xml / "rh_file_paths.xml").write_text(
