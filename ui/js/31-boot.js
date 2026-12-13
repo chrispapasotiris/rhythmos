@@ -29,7 +29,7 @@ state.feedbackDraft='';
 }
 function rhWelcomeHTML(){
 return '<button type="button" class="rh-w-x" onclick="rhWelcomeOff()" aria-label="Κλείσιμο">✕</button>'
-+'<div class="rh-w-head"><div class="rh-w-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></div>'
++'<div class="rh-w-head"><div class="rh-w-badge">'+(window.rhClockSVG?window.rhClockSVG(48):'')+'</div>'
 +'<div><h3>Ο δικός σου ρυθμός, από το μηδέν</h3><p>Δεν υπάρχει τίποτα προκαθορισμένο. Ό,τι βλέπεις από εδώ και πέρα το ορίζεις εσύ.</p></div></div>'
 +'<div class="rh-w-steps">'
 +'<div class="rh-w-step"><i>1</i><span>Φτιάξε μια <b>δραστηριότητα</b> — ύπνος, γυμναστήριο, φαγητό, ό,τι θες — με ημερήσιο ή εβδομαδιαίο όριο και κατηγορία.</span></div>'

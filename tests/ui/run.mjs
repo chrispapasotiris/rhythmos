@@ -30,7 +30,7 @@ let allJs = '';
 for (const f of readdirSync(jsDir)) allJs += readFileSync(path.join(jsDir, f), 'utf8');
 ok('no document.write', !allJs.includes('document.write'));
 ok('no sw.js / good/ machinery', !/sw\.js|good\/index/.test(allJs));
-ok('no eval / new Function', !/\beval\(|new Function\(/.test(allJs));
+ok('no eval / new Function outside the inline-rescue shim', !/\beval\(|new Function\(/.test(allJs.split('/* ===== INLINE-HANDLER RESCUE')[0]) && !/\beval\(|new Function\(/.test(readdirSync(jsDir).filter(f=>f.endsWith('.js')&&f!=='00-inline-shim.js').map(f=>readFileSync(path.join(jsDir,f),'utf8')).join('\n')));
 const urls = allJs.match(/https?:\/\/[^"'\s)<>]+/g) || [];
 const nonSvg = urls.filter(u => !u.startsWith('http://www.w3.org'));
 ok('no external URLs in JS', nonSvg.length === 0, nonSvg.join(','));
@@ -228,6 +228,8 @@ ok('splash covers first paint; teardown fail-safe', idxHtml.includes('id="rhSpla
 ok('onboarding buttons use real listeners, stable step geometry', /bNext.addEventListener\('click'/.test(readFileSync(path.join(jsDir,'01-core.js'),'utf8')) && !/onclick="nextOb/.test(readFileSync(path.join(jsDir,'01-core.js'),'utf8')) && /min-height:430px/.test(readFileSync(path.join(UI,'css','01-base.css'),'utf8')));
 ok('launcher label forced to app_name string', /android:label="\(\?!@\)/.test(readFileSync(path.join(ROOT,'scripts','android-camera.py'),'utf8')));
 ok('post-publish 404 step removed', !/post_publish_check/.test(rel));
+ok('inline-handler rescue shim first + unsafe-eval for it', idxHtml.indexOf('js/00-inline-shim.js')<idxHtml.indexOf('js/01-core.js') && /window.__rhInlineShim=true/.test(readFileSync(path.join(jsDir,'00-inline-shim.js'),'utf8')) && /unsafe-eval/.test(readFileSync(path.join(ROOT,'src-tauri','tauri.conf.json'),'utf8')));
+ok('one clock design everywhere', /window.rhClockSVG=function/.test(readFileSync(path.join(jsDir,'00-brand.js'),'utf8')) && /rhClockSVG\(64\)/.test(readFileSync(path.join(jsDir,'01-core.js'),'utf8')) && /rhClockSVG\(48\)/.test(readFileSync(path.join(jsDir,'31-boot.js'),'utf8')) && /#0f766e/.test(idxHtml));
 ok('intranet bridge: authority, signature error, no network in module', /app\.intranet\.mobile\.bridge/.test(readFileSync(path.join(ROOT,'src-tauri','src','intranet.rs'),'utf8')) && /SecurityException/.test(readFileSync(path.join(ROOT,'src-tauri','src','intranet.rs'),'utf8')) && !/reqwest/.test(readFileSync(path.join(ROOT,'src-tauri','src','intranet.rs'),'utf8')));
 ok('intranet ui: v2 gate, endSession, report, prefs-only persistence', /h\.bridge!==2/.test(readFileSync(path.join(jsDir,'53-intranet.js'),'utf8')) && /endSession/.test(readFileSync(path.join(jsDir,'53-intranet.js'),'utf8')) && /rh_intranet_prefs/.test(readFileSync(path.join(jsDir,'53-intranet.js'),'utf8')) && !/fetch\(/.test(readFileSync(path.join(jsDir,'53-intranet.js'),'utf8')));
 ok('intranet wired: commands, android-only jni, pomodoro suggest, script tag', /intranet::intranet_detect/.test(readFileSync(path.join(ROOT,'src-tauri','src','lib.rs'),'utf8')) && /jni = "0\.21"/.test(readFileSync(path.join(ROOT,'src-tauri','Cargo.toml'),'utf8')) && /rhIntranet\.suggest/.test(readFileSync(path.join(jsDir,'30-pomodoro.js'),'utf8')) && /53-intranet\.js/.test(idxHtml));

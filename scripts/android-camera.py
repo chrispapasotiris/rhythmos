@@ -57,6 +57,8 @@ strings = GEN / "app" / "src" / "main" / "res" / "values" / "strings.xml"
 if strings.exists():
     s = strings.read_text(encoding="utf-8")
     s2 = re.sub(r'(<string name="app_name">)[^<]*(</string>)', r'\1Ρυθμός\2', s)
+    if 'name="app_name"' not in s2:
+        s2 = s2.replace('</resources>', '    <string name="app_name">Ρυθμός</string>\n</resources>')
     if s2 != s:
         strings.write_text(s2, encoding="utf-8")
         print("android-post: app label = Ρυθμός")
