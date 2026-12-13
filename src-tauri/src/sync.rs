@@ -585,8 +585,6 @@ pub fn sync_resolve_code(code: String) -> Result<String, String> {
             .map_err(|_| "μη έγκυρο envelope".to_string())?;
         let v: serde_json::Value =
             serde_json::from_slice(&raw).map_err(|_| "μη έγκυρο envelope".to_string())?;
-        let h = v.get("h").and_then(|x| x.as_str()).unwrap_or("");
-        let hip = h.rsplit_once(':').map(|(a, _)| a).unwrap_or(h);
         if !resolve_accepts(&v, &peer.ip().to_string(), &norm, now_ms() as i64) {
             continue;
         }

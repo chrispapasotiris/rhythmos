@@ -175,7 +175,8 @@ fn rotate(bdir: &Path) -> Result<(), String> {
     }
     if entries.len() > BACKUP_CAP {
         let excess = entries.len() - BACKUP_CAP;
-        for (n, _) in entries.iter().take(excess) {
+        for (n, _) in entries.iter().rev().take(excess) {
+            // oldest first, never the newest
             if !remove.contains(n) {
                 remove.push(n.clone());
             }
@@ -229,9 +230,22 @@ mod tests {
             f.set_modified(t).unwrap();
         }
         rotate(&bdir).unwrap();
-        let left = fs::read_dir(&bdir).unwrap().count();
-        // 24 hourly + 7 daily, minus boundary overlap
-        assert!((28..=32).contains(&left), "retention wrong: {left}");
+        let names: Vec<u64> = fs::read_dir(&bdir)
+            .unwrap()
+            .flatten()
+            .filter_map(|e| {
+                let n = e.file_name().to_string_lossy().into_owned();
+                n.trim_start_matches("state-")
+                    .trim_end_matches(".json")
+                    .parse::<u64>()
+                    .ok()
+            })
+            .collect();
+        let hourly = names.iter().filter(|h| **h < 24).count();
+        let daily = names.iter().filter(|h| **h >= 24).count();
+        assert_eq!(hourly, 24, "all hourly points must survive: {names:?}");
+        assert!((1..=7).contains(&daily), "daily points wrong: {names:?}");
+        assert!(names.len() <= BACKUP_CAP, "cap broken: {}", names.len());
         let _ = fs::remove_dir_all(&dir);
     }
 }
