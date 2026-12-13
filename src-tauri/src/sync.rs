@@ -62,7 +62,7 @@ fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
-fn is_rfc1918(ip: &str) -> bool {
+pub(crate) fn is_rfc1918(ip: &str) -> bool {
     let o: Vec<u32> = ip.split('.').filter_map(|x| x.parse().ok()).collect();
     if o.len() != 4 || o.iter().any(|&x| x > 255) {
         return false;
@@ -71,7 +71,7 @@ fn is_rfc1918(ip: &str) -> bool {
 }
 
 /// LAN address without sending any packet (UDP "connect" only picks a route).
-fn lan_ip() -> Result<String, String> {
+pub(crate) fn lan_ip() -> Result<String, String> {
     // UDP connect sends no packets; it only picks a route. Try the internet
     // route first, then pure-LAN routes so offline LANs still resolve a local
     // interface without any external round trip.
@@ -146,7 +146,7 @@ fn b64d(s: &str) -> Result<Vec<u8>, String> {
     STANDARD.decode(s).map_err(|_| "bad base64".to_string())
 }
 
-fn http_reply(stream: &mut TcpStream, status: &str, body: &str) {
+pub(crate) fn http_reply(stream: &mut TcpStream, status: &str, body: &str) {
     let _ = stream.set_write_timeout(Some(Duration::from_secs(10)));
     let _ = write!(
         stream,
@@ -156,7 +156,7 @@ fn http_reply(stream: &mut TcpStream, status: &str, body: &str) {
     let _ = stream.flush();
 }
 
-fn read_request(stream: &mut TcpStream) -> Result<(String, Vec<u8>), (String, String)> {
+pub(crate) fn read_request(stream: &mut TcpStream) -> Result<(String, Vec<u8>), (String, String)> {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(15)));
     let mut buf: Vec<u8> = Vec::new();
     let mut chunk = [0u8; 4096];

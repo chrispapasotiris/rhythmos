@@ -1853,7 +1853,8 @@ if(S.phase==='monitoring'&&S.eyeOn){S.faceTotalTime+=dt;if(S.facePresent)S.faceP
         if(!live)rec.rig=Object.assign({},RIG);
         S.log.push(rec);S.bytes+=JSON.stringify(rec).length;
         try{if(window.parent!==window)window.parent.postMessage({source:'ortho-wellness',v:1,type:'sample',posture:S.ps,eyes:S.es,
-          bpm:S.eyes.bpm(t),doseMin:+((S.dose.posture+S.dose.eyes+S.dose.still)/60).toFixed(1),live:live,ts:Date.now()},'*');}catch(x){}
+          bpm:S.eyes.bpm(t),doseMin:+((S.dose.posture+S.dose.eyes+S.dose.still)/60).toFixed(1),live:live,
+          run:S.run,phase:S.phase,cam:S.camLive,view:S.view,th:O.th,eyeOff:O.eyeOff,preset:S.preset,sound:F.sound,ts:Date.now()},'*');}catch(x){}
         S.series.push({t,v:S.ps});if(S.series.length>500)S.series.shift();
         S.bseries.push({t,v:S.eyes.bpm(t)||0});if(S.bseries.length>300)S.bseries.shift();
       }
@@ -1926,6 +1927,8 @@ async function startCamera(){
     alertMsg('danger',denied?'Η κάμερα δεν είναι διαθέσιμη':'Λείπουν τα τοπικά μοντέλα',
       denied?'Δεν δόθηκε άδεια ή δεν υπάρχει συσκευή. Το ομοίωμα συνεχίζει κανονικά.'
             :'Λείπει αρχείο στον φάκελο vendor. Δεν υπάρχει fallback σε CDN — τρέξε ξανά το script για να κατέβουν τοπικά. Το ομοίωμα παραμένει λειτουργικό.',9000);
+    try{if(window.parent!==window)window.parent.postMessage({source:'ortho-wellness',v:1,type:'error',
+      kind:denied?'camera':'vendor',message:String(e&&e.message||e),ts:Date.now()},'*');}catch(x){}
     S.camLive=false;syncViewUI();return false;
   }
 }
@@ -2085,6 +2088,13 @@ window.addEventListener('message',function(ev){
   else if(d.cmd==='resume'){S.run=true;lastLoop=now();syncPip();}
   else if(d.cmd==='flag'&&typeof d.k==='string'&&Object.prototype.hasOwnProperty.call(F,d.k))setFlag(d.k,!!d.v);
   else if(d.cmd==='break')markBreak();
+  else if(d.cmd==='tune'){
+    if(typeof d.th==='number'){O.th=clamp(d.th,30,90);var e1=$('sl_th');if(e1){e1.value=O.th;e1.dispatchEvent(new Event('input'));}}
+    if(typeof d.eyeOff==='number'){O.eyeOff=clamp(d.eyeOff,.10,.60);var e2=$('sl_eyeOff');if(e2){e2.value=O.eyeOff;e2.dispatchEvent(new Event('input'));}}
+    markPreset();
+  }
+  else if(d.cmd==='preset'&&PRESETS[d.k])applyPreset(d.k);
+  else if(d.cmd==='sound')setFlag('sound',!!d.v);
   else if(d.cmd==='cal'){A.ensure();startCal();}
   else if(d.cmd==='headless'){UI=false;applyUI();}
   else if(d.cmd==='ui')showUI();

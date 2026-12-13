@@ -17,6 +17,7 @@ mod import_guard;
 mod intranet;
 mod storage;
 mod sync;
+mod wellness;
 mod tools;
 mod updater;
 
@@ -61,6 +62,14 @@ pub fn run() {
             updater::check_update,
             updater::install_update,
             tools::list_tools,
+            wellness::wellness_host_start,
+            wellness::wellness_host_stop,
+            wellness::wellness_host_info,
+            wellness::wellness_publish,
+            wellness::wellness_drain_cmds,
+            wellness::wellness_remote_discover,
+            wellness::wellness_remote_poll,
+            wellness::wellness_remote_cmd,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Ρυθμός");

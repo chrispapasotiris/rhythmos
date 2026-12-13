@@ -25,3 +25,7 @@ Thumbs.db
 *.log
 .vscode/
 .idea/
+
+# Wellness vision pack (build-time fetch, never committed)
+/ui/wellness/vendor/*
+!/ui/wellness/vendor/README.md
