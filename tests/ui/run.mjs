@@ -30,7 +30,7 @@ let allJs = '';
 for (const f of readdirSync(jsDir)) allJs += readFileSync(path.join(jsDir, f), 'utf8');
 ok('no document.write', !allJs.includes('document.write'));
 ok('no sw.js / good/ machinery', !/sw\.js|good\/index/.test(allJs));
-ok('no eval / new Function outside the inline-rescue shim', !/\beval\(|new Function\(/.test(readdirSync(jsDir).filter(f=>f.endsWith('.js')&&f!=='00-inline-shim.js'&&f!=='00-diag.js').map(f=>readFileSync(path.join(jsDir,f),'utf8')).join('\n')));
+ok('no eval / new Function outside the inline-rescue shim', !/\beval\(|new Function\(/.test(readdirSync(jsDir).filter(f=>f.endsWith('.js')&&f!=='00-inline-shim.js').map(f=>readFileSync(path.join(jsDir,f),'utf8')).join('\n')));
 const urls = allJs.match(/https?:\/\/[^"'\s)<>]+/g) || [];
 const nonSvg = urls.filter(u => !u.startsWith('http://www.w3.org'));
 ok('no external URLs in JS', nonSvg.length === 0, nonSvg.join(','));
@@ -182,7 +182,7 @@ ok('note live = colour only, no border', /\.rh-note-btn\.live\{color:var\(--prim
 ok('android post-init: icons, camera permission, install handoff, label', /cp -r src-tauri\/icons\/android\/\./.test(rel) && /android-camera.py/.test(rel) && /android.permission.CAMERA/.test(readFileSync(path.join(ROOT,'scripts','android-camera.py'),'utf8')) && /REQUEST_INSTALL_PACKAGES/.test(readFileSync(path.join(ROOT,'scripts','android-camera.py'),'utf8')) && /FileProvider/.test(readFileSync(path.join(ROOT,'scripts','android-camera.py'),'utf8')) && /Ρυθμός/.test(readFileSync(path.join(ROOT,'scripts','android-camera.py'),'utf8')) && !/requestPermissions/.test(readFileSync(path.join(ROOT,'scripts','android-camera.py'),'utf8')));
 ok('icon v2 coral accent, no amber', /CORAL = \(255, 106, 61\)/.test(readFileSync(path.join(ROOT,'scripts','make_app_icon.py'),'utf8')) && !/AMBER/.test(readFileSync(path.join(ROOT,'scripts','make_app_icon.py'),'utf8')));
 ok('petrol icon set + android adaptive + safe-area header', readFileSync(path.join(ROOT,'scripts','make_app_icon.py'),'utf8').includes('PETROL')||readFileSync(path.join(ROOT,'scripts','make_app_icon.py'),'utf8').includes('DEEP') && existsSync(path.join(ROOT,'src-tauri','icons','android','mipmap-anydpi-v26','ic_launcher.xml')) && readFileSync(path.join(ROOT,'src-tauri','icons','icon.png')).length>1000 && /env\(safe-area-inset-top/.test(readFileSync(path.join(UI,'css','01-base.css'),'utf8')));
-ok('brand meta + README current', /content="#0A5560"/.test(idxHtml) && /content="3\.0\.26"/.test(idxHtml) && /3\.0\.26/.test(readFileSync(path.join(ROOT,'README.md'),'utf8')) && /Συγχρονισμός LAN/.test(readFileSync(path.join(ROOT,'README.md'),'utf8')));
+ok('brand meta + README current', /content="#0A5560"/.test(idxHtml) && /content="3\.0\.27"/.test(idxHtml) && /3\.0\.27/.test(readFileSync(path.join(ROOT,'README.md'),'utf8')) && /Συγχρονισμός LAN/.test(readFileSync(path.join(ROOT,'README.md'),'utf8')));
 /* --- functional regression: sync merge (audit tickets 1,3,7) --- */
 {
   const vm = await import('node:vm');
@@ -230,7 +230,7 @@ ok('launcher label forced to app_name string', /android:label="\(\?!@\)/.test(re
 ok('post-publish 404 step removed', !/post_publish_check/.test(rel));
 ok('inline-handler rescue shim first + unsafe-eval for it', idxHtml.indexOf('js/00-inline-shim.js')<idxHtml.indexOf('js/01-core.js') && /window.__rhInlineShim=true/.test(readFileSync(path.join(jsDir,'00-inline-shim.js'),'utf8')) && /unsafe-eval/.test(readFileSync(path.join(ROOT,'src-tauri','tauri.conf.json'),'utf8')));
 ok('one clock design everywhere', /window.rhClockSVG=function/.test(readFileSync(path.join(jsDir,'00-brand.js'),'utf8')) && /rhClockSVG\(64\)/.test(readFileSync(path.join(jsDir,'01-core.js'),'utf8')) && /rhClockSVG\(48\)/.test(readFileSync(path.join(jsDir,'31-boot.js'),'utf8')) && /#0f766e/.test(idxHtml));
-ok('boot diagnostic present, non-blocking', idxHtml.includes('js/00-diag.js') && /pointer-events:none/.test(readFileSync(path.join(jsDir,'00-diag.js'),'utf8')) && /elementFromPoint/.test(readFileSync(path.join(jsDir,'00-diag.js'),'utf8')));
+ok('boot diagnostic fully removed', !existsSync(path.join(jsDir,'00-diag.js')) && !idxHtml.includes('00-diag.js') && !/rhDiag|RH-DIAG/.test(allJs));
 ok('onboarding finish survives saveState throw; single-box clock', /try\{saveState\(\);\}catch\(e\)\{\}ov.remove/.test(readFileSync(path.join(jsDir,'01-core.js'),'utf8')) && /has-svg/.test(readFileSync(path.join(UI,'css','01-base.css'),'utf8')));
 ok('tap retarget + bands, no eval dependency', /window.__rhTapFix=true/.test(readFileSync(path.join(jsDir,'00-tapfix.js'),'utf8')) && /elementsFromPoint/.test(readFileSync(path.join(jsDir,'00-tapfix.js'),'utf8')) && idxHtml.indexOf('js/00-tapfix.js')<idxHtml.indexOf('js/01-core.js'));
 ok('tauri CSP modification disabled so our CSP applies verbatim', /"dangerousDisableAssetCspModification": true/.test(readFileSync(path.join(ROOT,'src-tauri','tauri.conf.json'),'utf8')));
